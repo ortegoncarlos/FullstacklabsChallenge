@@ -50,3 +50,54 @@ def test_table_row_with_bad_quantity_or_unit_is_flagged():
     [line] = parse_tables(md)[0]
     assert line.quantity is None
     assert set(line.flags) == {"unparseable_quantity", "missing_unit"}
+
+
+# --- cycle 7: email fallback: one line per bullet/line, flagged needs_llm ---------
+
+def test_email_bullets_become_lines_flagged_needs_llm(ref):
+    out = extract(rfq_01(), None, ref)
+
+    lines = out.result.lines
+    assert [ln.as_written for ln in lines] == [
+        "20 ea 6204-2RS bearings",
+        "10 A42 v-belts",
+        "RL159429 x 3",
+        '1/2-13 x 2" grade 8 hex bolts, 2 boxes',
+        "Same grease cartridges as last order, 2 cases",
+    ]
+    assert all("needs_llm" in ln.flags for ln in lines)
+    assert [(ln.quantity, ln.unit) for ln in lines] == [
+        (20, "ea"), (None, None), (3, None), (2, "boxes"), (2, "cases")]
+    assert "ambiguous_reference" in lines[4].flags
+    assert "Luis Ortega" in out.result.non_item_rows
+    assert not any("From:" in row for row in out.result.non_item_rows)
+    assert out.customer_id == "C1003"
+
+
+def test_email_without_bullets_uses_every_line_until_the_sign_off(ref):
+    out = extract(rfq_06(), None, ref)
+
+    lines = out.result.lines
+    assert [ln.as_written for ln in lines] == [
+        "bolts 3/8 x 1 1/2 gr5 - 300 (we usually get boxes)",
+        "nitrile gloves L - a few boxes",
+        "NF-778812 x 4 (whatever you have thats equivalent)",
+        "6205 bearings sealed qty 24",
+        "forklift tires 18x7-8 x4",
+        "o-rings 214 buna",
+    ]
+    assert [ln.quantity for ln in lines] == [None, None, None, 24, 4, None]
+    assert all("needs_llm" in ln.flags and "ungrounded" not in ln.flags for ln in lines)
+    assert out.result.non_item_rows == ["need asap for the crusher rebuild:", "sent from my phone"]
+    assert out.customer_id == "C1008"
+
+
+def test_email_chain_fallback_does_not_apply_amendments_but_says_so(ref):
+    out = extract(rfq_05(), None, ref)
+
+    lines = out.result.lines
+    assert lines[0].as_written == "3 HP TEFC motor, 1800 rpm, 3 phase - qty 2"
+    assert lines[0].quantity == 2
+    assert all("needs_llm" in ln.flags for ln in lines)
+    assert all("newer messages" in (ln.note or "") for ln in lines)
+    assert any("5HP" in row for row in out.result.non_item_rows)
