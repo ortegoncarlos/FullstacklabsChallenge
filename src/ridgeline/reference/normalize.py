@@ -26,7 +26,7 @@ _NON_ALNUM = re.compile(r"[^A-Z0-9]")
 _RIDGELINE = re.compile(r"^(?:RL)?0*(\d{6})$")
 
 
-def _clean_text(raw: str | None) -> str:
+def clean_text(raw: str | None) -> str:
     """NFKC-fold, drop BOM/zero-width chars, collapse whitespace."""
     if raw is None:
         return ""
@@ -42,7 +42,7 @@ def normalize_part_number(raw: str | None) -> str:
     dot, slash, underscore, unicode dashes) dropped:
     ``"P/N: apx-bb-6206zz"`` -> ``"APXBB6206ZZ"``. Empty input gives ``""``.
     """
-    text = _clean_text(raw)
+    text = clean_text(raw)
     text = _PART_LABEL.sub("", text)
     text = text.lstrip("#")
     return _NON_ALNUM.sub("", text.upper())
@@ -127,7 +127,7 @@ def normalize_description(raw: str | None) -> str:
     expanded (``SS`` -> ``stainless steel``, ``FP`` -> ``full port``);
     plurals singularized; punctuation removed. Idempotent.
     """
-    text = _clean_text(raw).lower()
+    text = clean_text(raw).lower()
     for old, new in _CHAR_REPLACEMENTS.items():
         text = text.replace(old, new)
     text = re.sub(r"\bw/o\b", " without ", text)
@@ -175,7 +175,7 @@ def normalize_unit(raw: str | None) -> str | None:
     Unknown units (PAIL, drum, dozen, ...) return ``None``: the caller must
     flag them, never guess.
     """
-    key = _clean_text(raw).lower().rstrip(".")
+    key = clean_text(raw).lower().rstrip(".")
     return _UNIT_LOOKUP.get(key)
 
 
@@ -192,7 +192,7 @@ _MIN_HINT_PREFIX = 6
 
 def normalize_customer_name(raw: str | None) -> str:
     """Lowercase, ``&`` -> ``and``, punctuation removed, legal suffixes dropped."""
-    text = _clean_text(raw).lower().replace("&", " and ")
+    text = clean_text(raw).lower().replace("&", " and ")
     tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
     while tokens and tokens[-1] in _COMPANY_SUFFIXES:
         tokens.pop()
@@ -201,7 +201,7 @@ def normalize_customer_name(raw: str | None) -> str:
 
 def email_domain(raw: str | None) -> str | None:
     """Lowercased domain of the first email address in ``raw``, if any."""
-    match = _EMAIL.search(_clean_text(raw))
+    match = _EMAIL.search(clean_text(raw))
     return match.group(1).lower() if match else None
 
 
