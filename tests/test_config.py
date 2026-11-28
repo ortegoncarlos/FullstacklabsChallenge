@@ -25,12 +25,12 @@ def test_missing_env_file_gives_defaults(tmp_path):
 
 def test_canonical_keys_loaded(tmp_path):
     env = write_env(tmp_path, (
-        "AZ_LLM_APIKEY=llm-key\nAZ_LLM_URL=https://llm.example\n"
-        "AZ_DEPLOYMENT_LLM_NAME=gpt\nAZ_OCR_APIKEY=ocr-key\nAZ_OCR_URL=https://ocr.example\n"
+        "AZ_LLM_APIKEY=MASKME1\nAZ_LLM_URL=https://llm.example\n"
+        "AZ_DEPLOYMENT_LLM_NAME=gpt\nAZ_OCR_APIKEY=MASKME2\nAZ_OCR_URL=https://ocr.example\n"
         "AZ_DECISION_NAME=dec\nMATCH_THRESHOLD=0.9\nENABLE_LLM=true\n"
     ))
     s = load_settings(env, environ={})
-    assert s.AZ_LLM_APIKEY.get_secret_value() == "llm-key"
+    assert s.AZ_LLM_APIKEY.get_secret_value() == "MASKME1"
     assert s.AZ_LLM_URL == "https://llm.example"
     assert s.AZ_OCR_URL == "https://ocr.example"
     assert s.AZ_DECISION_NAME == "dec"
@@ -73,7 +73,7 @@ def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
     env = write_env(tmp_path, (
         "AZ_OCR-URL=https://ocr.example\n"
         "AZ_DEPLOYMENT_LLM_NAME =gpt-legacy\n"
-        "AZ_OCR_APIKEY=fake-ocr-key\n"
+        "AZ_OCR_APIKEY=MASKME3\n"
     ))
     with caplog.at_level("WARNING", logger="ridgeline.config"):
         s = load_settings(env, environ={})
@@ -84,7 +84,7 @@ def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
     # The warning names keys only, never values.
     assert "https://ocr.example" not in caplog.text
     assert "gpt-legacy" not in caplog.text
-    assert "fake-ocr-key" not in caplog.text
+    assert "MASKME3" not in caplog.text
 
 
 def test_canonical_key_wins_over_legacy_in_either_order(tmp_path):
@@ -114,7 +114,7 @@ def test_enable_llm_garbage_rejected(tmp_path):
 
 # --- secret masking --------------------------------------------------------------
 
-SECRETS = {"AZ_LLM_APIKEY": "llm-secret-1", "AZ_OCR_APIKEY": "ocr-secret-2", "AZ_DECISION_APIKEY": "dec-secret-3"}
+SECRETS = {"AZ_LLM_APIKEY": "MASKME4", "AZ_OCR_APIKEY": "MASKME5", "AZ_DECISION_APIKEY": "MASKME6"}
 
 
 def test_secrets_never_in_repr_str_dump_or_logs(tmp_path, caplog):
