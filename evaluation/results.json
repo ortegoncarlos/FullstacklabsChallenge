@@ -1,0 +1,165 @@
+{
+  "threshold": 0.8,
+  "extraction_accuracy": 0.5789473684210527,
+  "match_precision": 0.6875,
+  "match_recall": 0.6470588235294118,
+  "additional_metrics": {
+    "match_precision_at_threshold": 0.6666666666666666,
+    "customer_id_accuracy": 1.0,
+    "key_lines": 19,
+    "extracted_ok": 11,
+    "expected_parts": 17,
+    "found_parts": 11,
+    "proposed": 16,
+    "proposed_ok": 11,
+    "confident": 15,
+    "confident_ok": 10
+  },
+  "per_rfq": {
+    "rfq_01_email": {
+      "extraction_accuracy": 0.6,
+      "match_precision": 1.0,
+      "match_recall": 1.0,
+      "output_found": true,
+      "customer_id_ok": true,
+      "key_lines": 5,
+      "extracted_ok": 3,
+      "expected_parts": 4,
+      "found_parts": 4,
+      "proposed": 4,
+      "proposed_ok": 4,
+      "confident": 4,
+      "confident_ok": 4
+    },
+    "rfq_02_clearwater": {
+      "extraction_accuracy": 0.16666666666666666,
+      "match_precision": 0.16666666666666666,
+      "match_recall": 0.16666666666666666,
+      "output_found": true,
+      "customer_id_ok": true,
+      "key_lines": 6,
+      "extracted_ok": 1,
+      "expected_parts": 6,
+      "found_parts": 1,
+      "proposed": 6,
+      "proposed_ok": 1,
+      "confident": 6,
+      "confident_ok": 1
+    },
+    "rfq_03_tricounty": {
+      "extraction_accuracy": 0.875,
+      "match_precision": 1.0,
+      "match_recall": 0.8571428571428571,
+      "output_found": true,
+      "customer_id_ok": true,
+      "key_lines": 8,
+      "extracted_ok": 7,
+      "expected_parts": 7,
+      "found_parts": 6,
+      "proposed": 6,
+      "proposed_ok": 6,
+      "confident": 5,
+      "confident_ok": 5
+    }
+  },
+  "mismatches": [
+    {
+      "rfq_id": "rfq_01_email",
+      "line": 2,
+      "problem": "unit",
+      "expected": "EA",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_01_email",
+      "line": 3,
+      "problem": "unit",
+      "expected": "BX",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 1,
+      "problem": "missing_line",
+      "expected": "APX-BB-6206ZZ",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 2,
+      "problem": "missing_line",
+      "expected": "APX-VB-B55",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 3,
+      "problem": "missing_line",
+      "expected": "APX-HF-JIC08-90",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 4,
+      "problem": "missing_line",
+      "expected": "APX-FL-HE10",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 5,
+      "problem": "missing_line",
+      "expected": "APX-GL-A4-L",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 1,
+      "problem": "extra_line",
+      "expected": null,
+      "got": "1 APX-BB-6206ZZ Ball bearing 6206 ZZ shielded 12 EA"
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 2,
+      "problem": "extra_line",
+      "expected": null,
+      "got": "2 APX-VB-B55 V-belt B55 4 EA"
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 3,
+      "problem": "extra_line",
+      "expected": null,
+      "got": "3 APX-HF-JIC08-90 JIC -08 x 1/2 NPT 90 elbow 25 EA"
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 4,
+      "problem": "extra_line",
+      "expected": null,
+      "got": "4 APX-FL-HE10 Hyd. return element 10 micron cellulose 6 EA"
+    },
+    {
+      "rfq_id": "rfq_02_clearwater",
+      "line": 5,
+      "problem": "extra_line",
+      "expected": null,
+      "got": "5 APX-GL-A4-L Cut resistant glove A4, Large 12 PR"
+    },
+    {
+      "rfq_id": "rfq_03_tricounty",
+      "line": 3,
+      "problem": "part_number",
+      "expected": "RL172063",
+      "got": null
+    },
+    {
+      "rfq_id": "rfq_03_tricounty",
+      "line": 6,
+      "problem": "unit",
+      "expected": "EA",
+      "got": "PAIL"
+    }
+  ]
+}
