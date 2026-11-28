@@ -177,3 +177,19 @@ def normalize_unit(raw: str | None) -> str | None:
     """
     key = _clean_text(raw).lower().rstrip(".")
     return _UNIT_LOOKUP.get(key)
+
+
+def normalize_customer_name(raw):
+    return ""
+
+
+def email_domain(raw):
+    return None
+
+
+def email_domain_hint(raw):
+    return None
+
+
+def name_matches_domain_hint(name, hint):
+    return None
