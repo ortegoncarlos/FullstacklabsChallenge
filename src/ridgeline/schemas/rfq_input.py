@@ -3,9 +3,9 @@
 from datetime import datetime
 from enum import StrEnum
 from pathlib import PurePath
-from typing import Any, Self
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SourceType(StrEnum):
@@ -70,15 +70,3 @@ class RFQInput(BaseModel):
         description="Every message of an email chain, newest first (later messages may amend earlier ones)",
     )
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-    @model_validator(mode="after")
-    def _newest_first(self) -> Self:
-        dates = [m.date for m in self.messages if m.date is not None]
-        for newer, older in zip(dates, dates[1:]):
-            try:
-                out_of_order = newer < older
-            except TypeError:  # naive vs aware dates can't be compared; trust the loader
-                continue
-            if out_of_order:
-                raise ValueError("messages must be ordered newest first")
-        return self

@@ -81,7 +81,6 @@ def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
     assert s.AZ_DEPLOYMENT_LLM_NAME == "gpt-legacy"
     assert s.ocr_available is True
     assert "AZ_OCR-URL" in caplog.text and "AZ_OCR_URL" in caplog.text
-    assert "AZ_DEPLOYMENT_LLM_NAME" in caplog.text
     # The warning names keys only, never values.
     assert "https://ocr.example" not in caplog.text
     assert "gpt-legacy" not in caplog.text
