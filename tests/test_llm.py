@@ -1,4 +1,7 @@
-from ridgeline.llm import FakeLLM, LLMClient
+from types import SimpleNamespace
+
+from ridgeline.config import load_settings
+from ridgeline.llm import AzureOpenAILLM, FakeLLM, LLMClient, base_url_from, llm_from_settings
 from ridgeline.schemas import ExtractionResult
 
 
@@ -18,3 +21,51 @@ def test_fake_llm_returns_canned_responses_in_order_and_records_calls():
     assert ExtractionResult.model_validate_json(first).customer_hint == "A"
     assert second == '{"not": "valid"}'
     assert [c["user"] for c in fake.calls] == ["user text", "retry text"]
+
+
+# --- cycle 8: Azure OpenAI client (v1 endpoint, structured output) ---------------
+
+ENV = {"AZ_LLM_APIKEY": "dummy-test-key", "AZ_LLM_URL": "https://res.services.ai.azure.com/openai/v1/responses",
+       "AZ_DEPLOYMENT_LLM_NAME": "model-router", "ENABLE_LLM": "true"}
+
+
+class FakeResponses:
+    def __init__(self):
+        self.kwargs = None
+
+    def create(self, **kwargs):
+        self.kwargs = kwargs
+        return SimpleNamespace(output_text='{"customer_hint": null, "lines": [], "non_item_rows": []}')
+
+
+def test_base_url_is_the_v1_root():
+    assert base_url_from("https://r.services.ai.azure.com/openai/v1/responses") == "https://r.services.ai.azure.com/openai/v1/"
+    assert base_url_from("https://r.openai.azure.com/openai/v1/chat/completions") == "https://r.openai.azure.com/openai/v1/"
+    assert base_url_from("https://r.openai.azure.com/") == "https://r.openai.azure.com/openai/v1/"
+
+
+def test_azure_client_sends_strict_schema_at_temperature_zero():
+    responses = FakeResponses()
+    llm = AzureOpenAILLM(deployment="model-router", client=SimpleNamespace(responses=responses))
+
+    text = llm.complete_json("sys", "usr", ExtractionResult)
+
+    assert ExtractionResult.model_validate_json(text).lines == []
+    kw = responses.kwargs
+    assert kw["model"] == "model-router"
+    assert kw["temperature"] == 0
+    assert kw["input"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "usr"}]
+    fmt = kw["text"]["format"]
+    assert fmt["type"] == "json_schema" and fmt["strict"] is True
+    assert set(fmt["schema"]["required"]) == {"customer_hint", "lines", "non_item_rows"}
+
+
+def test_llm_from_settings_is_none_when_disabled():
+    assert llm_from_settings(load_settings(None, environ={**ENV, "ENABLE_LLM": "false"})) is None
+    assert llm_from_settings(load_settings(None, environ={})) is None
+
+
+def test_llm_from_settings_builds_client_without_leaking_the_key():
+    llm = llm_from_settings(load_settings(None, environ=ENV))
+    assert isinstance(llm, AzureOpenAILLM)
+    assert "dummy-test-key" not in repr(llm)
