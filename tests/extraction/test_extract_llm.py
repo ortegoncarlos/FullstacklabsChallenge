@@ -37,3 +37,39 @@ def test_extract_uses_llm_result_and_sets_customer_from_sender(ref):
     assert "20 ea 6204-2RS bearings" in fake.calls[0]["user"]
     assert "price" in fake.calls[0]["system"].lower()
     assert fake.calls[0]["schema"] is ExtractionResult
+
+
+# --- cycle 3: validation, one retry, graceful give-up -------------------------
+
+def test_invalid_response_is_retried_once_with_the_error(ref):
+    fake = FakeLLM(['{"lines": "oops"}', RFQ_01_RESULT])
+
+    out = extract(rfq_01(), fake, ref)
+
+    assert len(fake.calls) == 2
+    assert "customer_hint" in fake.calls[1]["user"]  # the validation error is sent back
+    assert "20 ea 6204-2RS bearings" in fake.calls[1]["user"]
+    assert len(out.result.lines) == 3
+    assert out.flags == []
+
+
+def test_two_invalid_responses_give_an_empty_result_flagged_for_review(ref):
+    fake = FakeLLM(["not json", '{"lines": []}'])
+
+    out = extract(rfq_01(), fake, ref)
+
+    assert len(fake.calls) == 2
+    assert out.result.lines == []
+    assert "llm_extraction_failed" in out.flags
+    assert out.customer_id == "C1003"  # customer still comes from the sender
+
+
+def test_llm_exception_is_treated_like_a_failed_attempt(ref):
+    class Boom:
+        def complete_json(self, system, user, schema):
+            raise TimeoutError("network down")
+
+    out = extract(rfq_01(), Boom(), ref)
+
+    assert out.result.lines == []
+    assert "llm_extraction_failed" in out.flags
