@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ridgeline"
+version = "0.1.0"
+description = "Ridgeline Quote Desk: RFQ intake, extraction and part matching pipeline"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2",
+    "python-dotenv",
+    "rapidfuzz",
+    "pdfplumber",
+    "openpyxl",
+    "openai",
+    "azure-ai-documentintelligence",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
