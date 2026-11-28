@@ -52,6 +52,19 @@ def test_as_written_fallback_matches_after_stripping(ref, as_written, qty, unit,
     assert r.confidence >= T
 
 
+def test_leading_bare_quantity_is_removed_only_when_it_is_the_quantity():
+    assert strip_quantity("10 A42 v-belts", 10) == "A42 v-belts"
+    assert strip_quantity("10 A42 v-belts", None) == "10 A42 v-belts"
+    assert strip_quantity("3 HP TEFC motor", 3) == "3 HP TEFC motor"
+    assert strip_quantity("6205 bearings sealed", 6205) == "6205 bearings sealed"
+
+
+def test_leading_bare_quantity_line_matches(ref):
+    r = match_line(make_line("10 A42 v-belts", quantity=10, unit=None), ref, T)
+    assert r.ridgeline_part_number == "RL112676"
+    assert r.confidence >= T
+
+
 def test_brgs_x_30_is_confident(ref):
     r = match_line(make_line("6205 2RS brgs x 30", quantity=30, unit=None), ref, T)
     assert r.ridgeline_part_number == "RL104165"
