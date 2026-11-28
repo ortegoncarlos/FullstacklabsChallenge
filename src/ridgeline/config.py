@@ -15,6 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 logger = logging.getLogger(__name__)
 
+_TRUE = {"true", "1", "yes", "on"}
+_FALSE = {"false", "0", "no", "off"}
+
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
@@ -35,7 +38,12 @@ class Settings(BaseModel):
     @classmethod
     def _parse_bool(cls, v):
         if isinstance(v, str):
-            return v.strip().lower() == "true"
+            word = v.strip().lower()
+            if word in _TRUE:
+                return True
+            if word in _FALSE:
+                return False
+            raise ValueError("ENABLE_LLM must be true/false, 1/0, yes/no or on/off")
         return v
 
     @property
