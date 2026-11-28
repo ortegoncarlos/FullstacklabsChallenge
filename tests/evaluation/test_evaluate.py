@@ -9,13 +9,13 @@ from evaluation.evaluate import evaluate
 RFQ = "rfq_x"
 
 
-def key_line(n, qty=5, unit="EA", part="RL1"):
-    return {"line": n, "as_written": f"item {n}", "quantity": qty, "unit": unit,
+def key_line(n, qty=5, unit="EA", part="RL1", as_written=None):
+    return {"line": n, "as_written": as_written or f"item {n}", "quantity": qty, "unit": unit,
             "expected_part_number": part, "match_method": "description", "flags": []}
 
 
-def out_line(n, qty=5, unit="EA", part="RL1", confidence=0.9):
-    return {"line": n, "as_written": f"item {n}", "quantity": qty, "unit": unit,
+def out_line(n, qty=5, unit="EA", part="RL1", confidence=0.9, as_written=None):
+    return {"line": n, "as_written": as_written or f"item {n}", "quantity": qty, "unit": unit,
             "ridgeline_part_number": part, "match_method": "description" if part else None,
             "confidence": confidence, "needs_review": False, "flags": []}
 
@@ -92,3 +92,28 @@ def test_report_has_threshold_per_rfq_and_precision_at_threshold(dirs):
     assert per["match_precision"] == 0.5
     assert per["output_found"] is True
     assert per["key_lines"] == 2
+
+
+def test_extra_output_line_does_not_shift_alignment(dirs):
+    outputs, key = dirs
+    texts = ["20 ea 6204-2RS bearings", "10 A42 v-belts", "3 boxes hex nuts 1/2-13"]
+    write(key, [key_line(i, qty=i, part=f"RL{i}", as_written=t) for i, t in enumerate(texts, 1)])
+    extra = out_line(1, qty=1, part=None, as_written="Deliver to Plant 2, dock closes 2pm")
+    write(outputs, [extra] + [out_line(i + 1, qty=i, part=f"RL{i}", as_written=t)
+                              for i, t in enumerate(texts, 1)])
+    result = run(dirs)
+    assert result["extraction_accuracy"] == 1.0
+    assert result["match_precision"] == 1.0
+    assert result["match_recall"] == 1.0
+    assert [m["problem"] for m in result["mismatches"]] == ["extra_line"]
+
+
+def test_invalid_json_output_counts_as_misses(dirs):
+    outputs, key = dirs
+    write(key, [key_line(1)])
+    outputs.mkdir(parents=True)
+    (outputs / f"{RFQ}.json").write_text("{not json", encoding="utf-8")
+    result = run(dirs)
+    assert result["extraction_accuracy"] == 0.0
+    assert result["per_rfq"][RFQ]["output_found"] is False
+    assert [m["problem"] for m in result["mismatches"]] == ["invalid_output"]
