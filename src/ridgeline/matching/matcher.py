@@ -13,6 +13,7 @@ from ridgeline.reference.replacements import Resolution
 from ridgeline.schemas import ExtractedLine, Flag, MatchMethod
 
 from .description import Candidate, rank
+from .quantity import strip_quantity
 
 EXACT_CONFIDENCE = 1.0
 XREF_CONFIDENCE = 0.95  # curated mapping, but someone else's catalog
@@ -107,7 +108,7 @@ def description_confidence(best: float, runner_up: float) -> float:
 
 
 def _rank(line: ExtractedLine, ref: ReferenceData) -> list[Candidate]:
-    query = line.description or line.as_written
+    query = line.description or strip_quantity(line.as_written, line.quantity)
     unit = normalize_unit(line.unit)
     ranked = rank(query, ref.products)
     if unit:  # the customer's unit breaks ties (boxes of gloves vs pairs of gloves)
