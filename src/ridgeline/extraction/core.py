@@ -1,12 +1,20 @@
 """extract(): LLM-first extraction with deterministic guardrails."""
 
+import logging
 from dataclasses import dataclass, field
+
+from pydantic import ValidationError
 
 from ridgeline.llm import LLMClient
 from ridgeline.reference import ReferenceData
 from ridgeline.schemas import ExtractionResult, RFQInput
 
-from .prompt import SYSTEM_PROMPT, user_prompt
+from .prompt import RETRY_TEMPLATE, SYSTEM_PROMPT, user_prompt
+
+logger = logging.getLogger(__name__)
+
+LLM_EXTRACTION_FAILED = "llm_extraction_failed"
+_EMPTY = ExtractionResult(customer_hint=None, lines=[], non_item_rows=[])
 
 
 @dataclass
@@ -19,10 +27,28 @@ class Extraction:
 
 def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extraction:
     markdown = rfq.content_markdown or ""
-    raw = llm.complete_json(SYSTEM_PROMPT, user_prompt(markdown), ExtractionResult)
-    result = ExtractionResult.model_validate_json(raw)
+    flags: list[str] = []
+    result = _ask_llm(llm, markdown, rfq.rfq_id)
+    if result is None:
+        result = _EMPTY.model_copy(deep=True)
+        flags.append(LLM_EXTRACTION_FAILED)
     customer = _find_customer(rfq, result.customer_hint, ref)
-    return Extraction(result, customer.customer_id, customer.name)
+    return Extraction(result, customer.customer_id, customer.name, flags)
+
+
+def _ask_llm(llm: LLMClient, markdown: str, rfq_id: str) -> ExtractionResult | None:
+    """Validated result, or None after two failed attempts (one retry with the error)."""
+    prompt = user_prompt(markdown)
+    for attempt in (1, 2):
+        try:
+            raw = llm.complete_json(SYSTEM_PROMPT, prompt, ExtractionResult)
+            return ExtractionResult.model_validate_json(raw)
+        except ValidationError as exc:
+            logger.warning("%s: LLM answer failed validation (attempt %d)", rfq_id, attempt)
+            prompt = RETRY_TEMPLATE.format(error=exc, rfq=markdown)
+        except Exception as exc:  # network, auth, content filter...: never crash the pipeline
+            logger.warning("%s: LLM call failed (attempt %d): %s", rfq_id, attempt, type(exc).__name__)
+    return None
 
 
 def _find_customer(rfq, hint, ref):
