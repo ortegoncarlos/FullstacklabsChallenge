@@ -63,3 +63,29 @@ def test_process_environment_overrides_file(tmp_path):
 def test_invalid_threshold_rejected(tmp_path, value):
     with pytest.raises(ValueError):
         load_settings(write_env(tmp_path, f"MATCH_THRESHOLD={value}\n"), environ={})
+
+
+# --- cycle 2: legacy malformed key names ---------------------------------------
+
+def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
+    env = write_env(tmp_path, (
+        "AZ_OCR-URL=https://ocr.example\n"
+        "AZ_DEPLOYMENT_LLM_NAME =gpt-legacy\n"
+        "AZ_OCR_APIKEY=MASKME\n"
+    ))
+    with caplog.at_level("WARNING", logger="ridgeline.config"):
+        s = load_settings(env, environ={})
+    assert s.AZ_OCR_URL == "https://ocr.example"
+    assert s.AZ_DEPLOYMENT_LLM_NAME == "gpt-legacy"
+    assert s.ocr_available is True
+    assert "AZ_OCR-URL" in caplog.text and "AZ_OCR_URL" in caplog.text
+    assert "AZ_DEPLOYMENT_LLM_NAME" in caplog.text
+    # The warning names keys only, never values.
+    assert "https://ocr.example" not in caplog.text
+    assert "gpt-legacy" not in caplog.text
+    assert "MASKME" not in caplog.text
+
+
+def test_canonical_key_wins_over_legacy(tmp_path):
+    env = write_env(tmp_path, "AZ_OCR-URL=https://old.example\nAZ_OCR_URL=https://new.example\n")
+    assert load_settings(env, environ={}).AZ_OCR_URL == "https://new.example"
