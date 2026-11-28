@@ -182,3 +182,22 @@ def rfq_06() -> RFQInput:
                                date=datetime(2026, 10, 8, 5, 51, 47, tzinfo=_MDT),
                                subject="need asap", body=RFQ_06_BODY)],
     )
+
+
+# OCR Markdown as the image loader renders it: one bullet per OCR line + confidence.
+RFQ_04_MD = """# Image: rfq_04_handwritten.png (OCR)
+
+- Ridgeline - pls quote (confidence 0.95)
+- Kowalski Machine - Ed (confidence 0.93)
+- 6205 2RS brgs x 30 (confidence 0.92)
+- A48 belts x 8 (confidence 0.9)
+- #40 chain 10ft x 2 bx (confidence 0.88)
+- 3/8 push-in elbows x 50 (confidence 0.91)
+- grease - the usual (confidence 0.94)
+- thx! need by Thurs (confidence 0.9)
+"""
+
+
+def rfq_04() -> RFQInput:
+    return RFQInput(rfq_id="rfq_04", uri="rfqs/rfq_04_handwritten.png", source_type=SourceType.IMAGE,
+                    content_markdown=RFQ_04_MD)
