@@ -5,9 +5,11 @@ only has to send the prompt and return the model's raw text.
 """
 
 from collections.abc import Iterable
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel
+
+from ridgeline.config import Settings
 
 
 @runtime_checkable
@@ -15,6 +17,44 @@ class LLMClient(Protocol):
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> str:
         """Return the model's JSON answer (as text) for ``schema``."""
         ...
+
+
+def base_url_from(url: str) -> str:
+    """The OpenAI v1 root of an Azure endpoint (``.../openai/v1/``), whatever path AZ_LLM_URL has."""
+    root = url.split("/openai/", 1)[0].rstrip("/")
+    return f"{root}/openai/v1/"
+
+
+class AzureOpenAILLM:
+    """Azure OpenAI (v1 Responses API) with strict structured output, temperature 0."""
+
+    def __init__(self, deployment: str, client: Any):
+        self.deployment = deployment
+        self._client = client
+
+    def __repr__(self) -> str:
+        return f"AzureOpenAILLM(deployment={self.deployment!r})"
+
+    def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> str:
+        response = self._client.responses.create(
+            model=self.deployment,
+            input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            temperature=0,
+            text={"format": {"type": "json_schema", "name": schema.__name__,
+                             "schema": schema.model_json_schema(), "strict": True}},
+        )
+        return response.output_text
+
+
+def llm_from_settings(settings: Settings) -> LLMClient | None:
+    """An Azure client when the LLM is enabled and configured, else None (rule-based fallback)."""
+    if not settings.llm_available:
+        return None
+    from openai import OpenAI
+
+    client = OpenAI(base_url=base_url_from(settings.AZ_LLM_URL),
+                    api_key=settings.AZ_LLM_APIKEY.get_secret_value())
+    return AzureOpenAILLM(settings.AZ_DEPLOYMENT_LLM_NAME, client)
 
 
 class FakeLLM:
