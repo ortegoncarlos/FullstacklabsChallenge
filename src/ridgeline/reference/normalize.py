@@ -179,17 +179,58 @@ def normalize_unit(raw: str | None) -> str | None:
     return _UNIT_LOOKUP.get(key)
 
 
-def normalize_customer_name(raw):
-    return ""
+# --------------------------------------------------------------------------- #
+# Customers
+# --------------------------------------------------------------------------- #
+
+_COMPANY_SUFFIXES = {"co", "company", "inc", "incorporated", "llc", "corp", "corporation", "ltd", "lp"}
+_EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
+# Second-level labels that are not the company name ("foo.co.uk", "mail.foo.com").
+_GENERIC_LABELS = {"co", "com", "org", "net", "ac", "gov", "mail", "email", "smtp"}
+_MIN_HINT_PREFIX = 6
 
 
-def email_domain(raw):
-    return None
+def normalize_customer_name(raw: str | None) -> str:
+    """Lowercase, ``&`` -> ``and``, punctuation removed, legal suffixes dropped."""
+    text = _clean_text(raw).lower().replace("&", " and ")
+    tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
+    while tokens and tokens[-1] in _COMPANY_SUFFIXES:
+        tokens.pop()
+    return " ".join(tokens)
 
 
-def email_domain_hint(raw):
-    return None
+def email_domain(raw: str | None) -> str | None:
+    """Lowercased domain of the first email address in ``raw``, if any."""
+    match = _EMAIL.search(_clean_text(raw))
+    return match.group(1).lower() if match else None
 
 
-def name_matches_domain_hint(name, hint):
-    return None
+def email_domain_hint(raw: str | None) -> str | None:
+    """Company label of an email domain: ``npatel@mail.lakeshorefoods.com`` -> ``lakeshorefoods``."""
+    domain = email_domain(raw)
+    if not domain:
+        return None
+    labels = domain.split(".")[:-1]  # drop the TLD
+    while len(labels) > 1 and labels[-1] in _GENERIC_LABELS:
+        labels.pop()
+    labels = [lbl for lbl in labels if lbl not in _GENERIC_LABELS] or labels
+    return re.sub(r"[^a-z0-9]", "", labels[-1]) or None
+
+
+def name_matches_domain_hint(name: str | None, hint: str | None) -> bool:
+    """True when an email-domain hint plausibly names this customer.
+
+    Matches the compact name exactly, a prefix of it of at least 6 chars
+    (``mesafab`` ~ Mesa Fabrication), or the name's acronym (``tcwd``).
+    The result is a hint only; the caller decides what to do with it.
+    """
+    if not hint:
+        return False
+    tokens = normalize_customer_name(name).split()
+    compact = "".join(tokens)
+    acronym = "".join(t[0] for t in tokens)
+    if not compact:
+        return False
+    if hint == compact or (len(tokens) > 1 and hint == acronym):
+        return True
+    return len(hint) >= _MIN_HINT_PREFIX and compact.startswith(hint)
