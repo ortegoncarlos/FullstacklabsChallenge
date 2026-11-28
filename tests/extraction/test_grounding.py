@@ -47,3 +47,9 @@ def test_amended_quantity_may_differ_from_as_written(ref):
 def test_existing_flags_are_kept_and_ungrounded_is_not_duplicated(ref):
     [ln] = run(rfq_02(), ref, line("made up", 1, None, None, ["missing_unit", "ungrounded"]))
     assert ln.flags == ["missing_unit", "ungrounded"]
+
+
+def test_truncated_as_written_without_letters_is_ungrounded(ref):
+    # seen live: a routed model cut '2" flange gaskets 150# - qty 20' at the quote, leaving "2"
+    [ln] = run(rfq_05(), ref, line("2", 40, None, None, ["amended"], "qty 20 -> 40"))
+    assert "ungrounded" in ln.flags
