@@ -60,6 +60,14 @@ def test_unit_mismatch_is_flagged(ref):
     assert "BX" in r.note
 
 
+def test_unit_tie_break_does_not_inflate_confidence(ref):
+    desc = '1/2-13 x 2" grade 8 hex bolts'
+    with_unit = match_line(make_line(desc, description=desc, unit="boxes"), ref, T)
+    without_unit = match_line(make_line(desc, description=desc, unit=None), ref, T)
+    assert with_unit.ridgeline_part_number == without_unit.ridgeline_part_number == "RL165435"
+    assert with_unit.confidence == without_unit.confidence
+
+
 def test_matching_unit_is_not_flagged(ref):
     line = make_line('1/2-13 x 2" grade 8 hex bolts, 2 boxes', description='1/2-13 x 2" grade 8 hex bolts',
                      quantity=2, unit="boxes")
