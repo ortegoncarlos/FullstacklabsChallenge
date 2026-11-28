@@ -1,8 +1,49 @@
+"""Score pipeline outputs against the answer key and write evaluation/results.json.
+
+This is the ONLY code in the repo that reads answer_key/. The pipeline (src/)
+never imports or references it (tests/evaluation/test_answer_key_isolation.py).
+
+Usage:
+    python -m evaluation.evaluate [--outputs outputs] [--answer-key answer_key]
+                                  [--out evaluation/results.json]
+
+Scored RFQs: rfq_01_email, rfq_02_clearwater, rfq_03_tricounty (the ones with a key).
+
+Alignment: an output line is compared with the answer-key line that has the
+same `line` number (both number lines 1, 2, 3... in document order). A missing
+output file, or a missing line, counts as a miss for every metric; it never crashes.
+
+Metrics (all in 0..1, pooled over all scored RFQs; 0.0 when the denominator is 0):
+- extraction_accuracy: answer-key lines whose output line has the same quantity
+  and, when the key gives a unit, the same unit (case-insensitive)
+  / all answer-key lines.
+- match_precision: output lines whose ridgeline_part_number equals the key's
+  expected_part_number / output lines that propose a part number. All proposals
+  count, whatever their confidence. A part proposed where the key expects none
+  (or on a line the key does not have) is wrong.
+- match_recall: answer-key lines with an expected_part_number that the output
+  matched exactly / answer-key lines with an expected_part_number.
+- threshold: MATCH_THRESHOLD from ridgeline.config.load_settings() (default 0.8).
+
+additional_metrics:
+- match_precision_at_threshold: match_precision over proposals with
+  confidence >= threshold only (what would go through without a review).
+- customer_id_accuracy: RFQs whose customer_id equals the key's / scored RFQs.
+- the raw counts behind the metrics.
+
+results.json also has `per_rfq` (the same metrics and counts per RFQ) and
+`mismatches` (one entry per problem: rfq_id, line, problem, expected, got;
+problem is missing_output, missing_line, quantity, unit, part_number or extra_line).
+"""
+
+import argparse
 import json
 from collections import Counter
 from pathlib import Path
 
+from ridgeline.config import load_settings
 
+RFQ_IDS = ("rfq_01_email", "rfq_02_clearwater", "rfq_03_tricounty")
 COUNT_KEYS = ("key_lines", "extracted_ok", "expected_parts", "found_parts",
               "proposed", "proposed_ok", "confident", "confident_ok")
 
@@ -100,3 +141,24 @@ def evaluate(outputs_dir, answer_key_dir, rfq_ids, threshold):
         "per_rfq": per_rfq,
         "mismatches": mismatches,
     }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Score outputs/ against answer_key/.")
+    parser.add_argument("--outputs", default="outputs")
+    parser.add_argument("--answer-key", default="answer_key")
+    parser.add_argument("--out", default="evaluation/results.json")
+    args = parser.parse_args(argv)
+
+    results = evaluate(args.outputs, args.answer_key, RFQ_IDS, load_settings().MATCH_THRESHOLD)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({k: results[k] for k in ("threshold", "extraction_accuracy",
+                                              "match_precision", "match_recall")}))
+    print(f"{len(results['mismatches'])} mismatches; wrote {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
