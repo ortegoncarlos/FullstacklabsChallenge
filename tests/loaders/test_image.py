@@ -53,10 +53,10 @@ def test_no_ocr_client_gives_stub(png):
 
 def test_ocr_failure_gives_stub_and_logs_only_the_error_type(png, caplog):
     with caplog.at_level(logging.WARNING):
-        rfq = load_image(png, FakeOcr(error=RuntimeError("401 key=supersecret")))
+        rfq = load_image(png, FakeOcr(error=RuntimeError("401 key=MASKME7")))
     assert_stub(rfq)
     assert rfq.metadata["ocr_error"] == "RuntimeError"
-    assert "supersecret" not in caplog.text
+    assert "MASKME7" not in caplog.text
 
 
 @pytest.mark.parametrize("lines", [[], [OcrLine("smudge", 0.2), OcrLine("??", 0.3)]])
@@ -82,5 +82,5 @@ def test_line_confidence_is_mean_of_its_words():
 
 
 def test_azure_client_repr_hides_key():
-    client = AzureReadClient("https://ocr.example", "supersecret")
-    assert "supersecret" not in repr(client)
+    client = AzureReadClient("https://ocr.example", "MASKME7")
+    assert "MASKME7" not in repr(client)
