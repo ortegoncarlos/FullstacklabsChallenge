@@ -58,6 +58,14 @@ def ridgeline_key(raw: str | None) -> str | None:
     return f"RL{match.group(1)}" if match else None
 
 
+def normalize_description(raw):
+    return _clean_text(raw)
+
+
+def description_tokens(text):
+    return []
+
+
 # --------------------------------------------------------------------------- #
 # Units
 # --------------------------------------------------------------------------- #
