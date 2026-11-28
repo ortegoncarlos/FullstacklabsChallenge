@@ -41,6 +41,16 @@ LINES = [
     L("o-rings 214 buna", None, None, None, "o-rings 214 buna"),
     # extra: ambiguous cross-reference
     L("NF-610338 x 10", 10, None, "NF-610338", None),
+    # as_written only (description=None): quantity expressions are stripped before scoring
+    L("20 ea 6204-2RS bearings", 20, "ea", None, None),
+    L("10 A42 v-belts", 10, None, None, None),
+    L('1/2-13 x 2" grade 8 hex bolts, 2 boxes', 2, "boxes", None, None),
+    L("bolts 3/8 x 1 1/2 gr5 - 300", 300, None, None, None),
+    L("6205 bearings sealed qty 24", 24, None, None, None),
+    L("forklift tires 18x7-8 x4", 4, None, None, None),
+    L("6205 2RS brgs x 30 (confidence 0.92)", 30, None, None, None),
+    L("A48 belts × 8", 8, None, None, None),
+    L("3/8 push-in elbows x 50", 50, None, None, None),
 ]
 
 
