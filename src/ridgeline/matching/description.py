@@ -24,6 +24,11 @@ _SPEC_WORDS = {"zz", "s", "m", "l", "xl"}
 class Candidate:
     product: Product
     score: float  # 0..1 after spec penalty
+    bonus: float = 0.0  # tie-break only; never part of the confidence
+
+    @property
+    def rank_score(self) -> float:
+        return self.score + self.bonus
 
 
 def spec_tokens(normalized: str) -> set[str]:
