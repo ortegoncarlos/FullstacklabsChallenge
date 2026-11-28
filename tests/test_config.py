@@ -1,0 +1,65 @@
+import pytest
+
+from ridgeline.config import load_settings
+
+
+def write_env(tmp_path, text):
+    path = tmp_path / ".env"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+# --- cycle 1: loading, defaults, missing keys ---------------------------------
+
+def test_missing_env_file_gives_defaults(tmp_path):
+    s = load_settings(tmp_path / "nope.env", environ={})
+    assert s.AZ_LLM_APIKEY is None
+    assert s.AZ_OCR_URL is None
+    assert s.MATCH_THRESHOLD == 0.8
+    assert s.ENABLE_LLM is False
+    assert s.llm_available is False
+    assert s.ocr_available is False
+
+
+def test_canonical_keys_loaded(tmp_path):
+    env = write_env(tmp_path, (
+        "AZ_LLM_APIKEY=llm-key\nAZ_LLM_URL=https://llm.example\n"
+        "AZ_DEPLOYMENT_LLM_NAME=gpt\nAZ_OCR_APIKEY=ocr-key\nAZ_OCR_URL=https://ocr.example\n"
+        "AZ_DECISION_NAME=dec\nMATCH_THRESHOLD=0.9\nENABLE_LLM=true\n"
+    ))
+    s = load_settings(env, environ={})
+    assert s.AZ_LLM_APIKEY.get_secret_value() == "llm-key"
+    assert s.AZ_LLM_URL == "https://llm.example"
+    assert s.AZ_OCR_URL == "https://ocr.example"
+    assert s.AZ_DECISION_NAME == "dec"
+    assert s.MATCH_THRESHOLD == 0.9
+    assert s.ENABLE_LLM is True
+    assert s.llm_available is True
+    assert s.ocr_available is True
+
+
+def test_empty_values_are_none_and_defaults(tmp_path):
+    env = write_env(tmp_path, "AZ_LLM_APIKEY=\nAZ_OCR_URL=  \nMATCH_THRESHOLD=\nENABLE_LLM=\n")
+    s = load_settings(env, environ={})
+    assert s.AZ_LLM_APIKEY is None
+    assert s.AZ_OCR_URL is None
+    assert s.MATCH_THRESHOLD == 0.8
+    assert s.ENABLE_LLM is False
+
+
+def test_llm_needs_flag_and_keys(tmp_path):
+    s = load_settings(write_env(tmp_path, "ENABLE_LLM=true\n"), environ={})
+    assert s.ENABLE_LLM is True
+    assert s.llm_available is False  # no keys: feature disabled, no crash
+
+
+def test_process_environment_overrides_file(tmp_path):
+    env = write_env(tmp_path, "AZ_DECISION_NAME=from-file\n")
+    s = load_settings(env, environ={"AZ_DECISION_NAME": "from-env"})
+    assert s.AZ_DECISION_NAME == "from-env"
+
+
+@pytest.mark.parametrize("value", ["1.5", "-0.1", "abc"])
+def test_invalid_threshold_rejected(tmp_path, value):
+    with pytest.raises(ValueError):
+        load_settings(write_env(tmp_path, f"MATCH_THRESHOLD={value}\n"), environ={})
