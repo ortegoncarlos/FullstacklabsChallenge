@@ -6,10 +6,11 @@ from ridgeline.schemas.draft import (
     RFQDraft,
     parse_quantity,
 )
-from ridgeline.schemas.rfq_input import RFQInput, SourceType
+from ridgeline.schemas.rfq_input import EmailMessage, RFQInput, SourceType
 
 __all__ = [
     "REVIEW_THRESHOLD",
+    "EmailMessage",
     "Flag",
     "LineItem",
     "MatchMethod",
