@@ -66,3 +66,13 @@ def test_precision_is_zero_when_nothing_is_proposed(dirs):
     result = run(dirs)
     assert result["match_precision"] == 0.0
     assert result["match_recall"] == 0.0
+
+
+def test_missing_output_file_counts_as_misses(dirs):
+    outputs, key = dirs
+    write(key, [key_line(1), key_line(2)])
+    outputs.mkdir(parents=True)
+    result = run(dirs)
+    assert result["extraction_accuracy"] == 0.0
+    assert result["match_recall"] == 0.0
+    assert any(m["problem"] == "missing_output" for m in result["mismatches"])
