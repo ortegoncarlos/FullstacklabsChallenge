@@ -35,7 +35,18 @@ def _tables(markdown: str) -> list[list[list[str]]]:
             current = []
     if current:
         tables.append(current)
-    return tables
+    return [_drop_grid(t) for t in tables]
+
+
+_COLUMN_LETTER = re.compile(r"^[A-Z]{1,3}$")
+
+
+def _drop_grid(rows: list[list[str]]) -> list[list[str]]:
+    """Remove a spreadsheet grid (``| Row | A | B |`` header + row-number column), keeping the cells."""
+    head = rows[0]
+    if head and head[0] == "Row" and all(_COLUMN_LETTER.match(c) for c in head[1:]):
+        return [row[1:] for row in rows[1:]]
+    return rows
 
 
 def _header_roles(row: list[str]) -> dict[str, int] | None:
@@ -103,6 +114,8 @@ _QTY_PATTERNS = [
 ]
 _BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+")
 _METADATA = re.compile(r"^-\s*(from|to|cc|date|subject|sent)\s*:", re.IGNORECASE)
+# Notes the loaders (#3) write for the reader; not RFQ text.
+_LOADER_NOTE = re.compile(r"^(messages are listed newest first|all rows are kept as they appear)", re.IGNORECASE)
 _SIGN_OFF = re.compile(r"^(thanks|thank you|thx|regards|best|cheers|sent from)\b", re.IGNORECASE)
 _OCR_CONFIDENCE = re.compile(r"\s*\(confidence\s+[\d.]+\)\s*$", re.IGNORECASE)
 
@@ -123,10 +136,11 @@ def _trivial_quantity(text: str) -> tuple[int | None, str | None, str]:
 
 
 def _text_lines(markdown: str) -> list[str]:
-    """Body lines: no headings, no email metadata bullets, no table rows, no blanks."""
+    """Body lines: no headings, email metadata bullets, loader notes, table rows or blanks."""
+    stripped = (line.strip() for line in markdown.splitlines())
     return [
-        strip_ocr_confidence(line.strip()) for line in markdown.splitlines()
-        if line.strip() and not line.lstrip().startswith(("#", "|")) and not _METADATA.match(line.strip())
+        strip_ocr_confidence(line) for line in stripped
+        if line and not line.startswith(("#", "|")) and not _METADATA.match(line) and not _LOADER_NOTE.match(line)
     ]
 
 
