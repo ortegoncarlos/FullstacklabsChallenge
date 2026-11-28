@@ -1,0 +1,36 @@
+# Email RFQ
+
+- From: Nina Patel <npatel@lakeshorefoods.example>
+- To: quotes@ridgelinesupply.example
+- Date: Wed, 7 Oct 2026 10:15:33 -0400
+- Subject: FW: RE: motor + gaskets quote
+
+Messages are listed newest first; a later message may amend an earlier one.
+
+## Message 1 of 3 (newest)
+
+- From: Nina Patel <npatel@lakeshorefoods.example>
+- Date: Wed, 7 Oct 2026 10:15:33 -0400
+- Subject: FW: RE: motor + gaskets quote
+
+Please quote per Rick's changes below. Thanks - Nina
+
+## Message 2 of 3
+
+- From: Rick Dawson <rdawson@lakeshorefoods.example>
+- Date: Wed, 7 Oct 2026 09:58:02 -0400
+- Subject: RE: motor + gaskets quote
+
+Nina - make the motor 5HP not 3, the 3 won't handle the new mixer. And bump the gaskets to 40, we're doing both lines.
+Grease is fine as is.
+
+## Message 3 of 3 (oldest)
+
+- From: Nina Patel <npatel@lakeshorefoods.example>
+- Date: Tue, 6 Oct 2026 16:40:11 -0400
+- Subject: motor + gaskets quote
+
+Rick, before I send to Ridgeline, does this look right?
+- 3 HP TEFC motor, 1800 rpm, 3 phase - qty 2
+- 2" flange gaskets 150# - qty 20
+- food grade grease cartridges - 3 cases
