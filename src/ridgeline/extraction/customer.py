@@ -32,4 +32,6 @@ def find_customer(rfq: RFQInput, hint: str | None, ref: ReferenceData) -> Custom
         return _unique(by_email)
     if hint:
         return _unique(ref.find_customers(name=hint))
-    return None
+    # No email and no hint (rule-based path): a customer name written in the text.
+    text = f" {normalize_customer_name(rfq.content_markdown)} "
+    return _unique(c for c in ref.customers if f" {normalize_customer_name(c.name)} " in text)
