@@ -94,3 +94,14 @@ def test_description_tokens():
 )
 def test_plurals_are_singularized(word, expected):
     assert normalize_description(word) == expected
+
+
+def test_normalization_is_idempotent_on_all_products():
+    import csv
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "products.csv"
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            once = normalize_description(row["description"])
+            assert normalize_description(once) == once, row["part_number"]

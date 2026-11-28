@@ -58,12 +58,98 @@ def ridgeline_key(raw: str | None) -> str | None:
     return f"RL{match.group(1)}" if match else None
 
 
-def normalize_description(raw):
-    return _clean_text(raw)
+# --------------------------------------------------------------------------- #
+# Descriptions
+# --------------------------------------------------------------------------- #
+
+# Only these denominators are treated as fractions, so "230/460V" stays put.
+_FRACTION_DENOMINATORS = {2, 4, 8, 16, 32, 64}
+_MIXED_FRACTION = re.compile(r"(?<![\d/.])(\d+)[- ](\d+)/(\d+)(?![\d/])")
+_SIMPLE_FRACTION = re.compile(r"(?<![\d/.])(\d+)/(\d+)(?![\d/])")
+_INCH = re.compile(r"(\d)\s*(?:\"|inch(?:es)?\b|in\b\.?)")
+_FOOT = re.compile(r"(\d)\s*(?:'|feet\b|foot\b|ft\b\.?)")
+_POUND_MARK = re.compile(r"(\d)\s*#")
+_DIMENSION_X = re.compile(r"(\d)\s*x\s*(?=\d)")
+_GRADE = re.compile(r"\bgr\.?\s*(\d)")
+_GLUED_UNIT = re.compile(r"(\d)(hp|mm|cm|rpm|psi|vac|v|mil|oz|gal|lbs|lb|micron|ph)\b")
+_NON_WORD = re.compile(r"[^a-z0-9.\s]")
+_STRAY_DOT = re.compile(r"(?<!\d)\.|\.(?!\d)")
+
+_CHAR_REPLACEMENTS = {
+    "“": '"', "”": '"', "″": '"', "''": '"',
+    "‘": "'", "’": "'", "′": "'",
+    "⁄": "/", "°": " deg ",
+}
+_TOKEN_MAP = {
+    "ss": "stainless steel", "sst": "stainless steel",
+    "hyd": "hydraulic", "fp": "full port", "gr": "grade",
+    "thk": "thick", "galv": "galvanized", "brg": "bearing",
+    "elb": "elbow", "ell": "elbow", "degree": "deg",
+    "gallon": "gal", "inch": "in", "lbs": "lb", "ph": "phase",
+    "cs": "case", "bx": "box", "pk": "pack",
+    "small": "s", "medium": "m", "large": "l", "xlarge": "xl",
+}
+_PLURAL_EXCEPTIONS = {"lens", "series", "chassis"}
 
 
-def description_tokens(text):
-    return []
+def _format_fraction(whole: int, num: int, den: int) -> str | None:
+    if den not in _FRACTION_DENOMINATORS:
+        return None
+    value = whole + num / den
+    return f"{value:.4f}".rstrip("0").rstrip(".")
+
+
+def _replace_mixed(m: re.Match) -> str:
+    return _format_fraction(int(m[1]), int(m[2]), int(m[3])) or m[0]
+
+
+def _replace_simple(m: re.Match) -> str:
+    return _format_fraction(0, int(m[1]), int(m[2])) or m[0]
+
+
+def _singular(token: str) -> str:
+    if not token.isalpha() or len(token) <= 3 or token in _PLURAL_EXCEPTIONS:
+        return token
+    if token.endswith("sses") or token.endswith("xes"):
+        return token[:-2]
+    if token.endswith("ies"):
+        return token[:-3] + "y"
+    if token.endswith(("ss", "us", "is")) or not token.endswith("s"):
+        return token
+    return token[:-1]
+
+
+def normalize_description(raw: str | None) -> str:
+    """Normalize free-text descriptions for fuzzy matching.
+
+    Lowercase; fractions to decimals (``1-1/2"`` -> ``1.5 in``); inch/foot/
+    pound marks to ``in``/``ft``/``lb``; ``w/`` -> ``with``; abbreviations
+    expanded (``SS`` -> ``stainless steel``, ``FP`` -> ``full port``);
+    plurals singularized; punctuation removed. Idempotent.
+    """
+    text = _clean_text(raw).lower()
+    for old, new in _CHAR_REPLACEMENTS.items():
+        text = text.replace(old, new)
+    text = re.sub(r"\bw/o\b", " without ", text)
+    text = re.sub(r"\bw/", " with ", text)
+    text = re.sub(r"\bs/s\b", " ss ", text)
+    text = _MIXED_FRACTION.sub(_replace_mixed, text)
+    text = _SIMPLE_FRACTION.sub(_replace_simple, text)
+    text = _INCH.sub(r"\1 in ", text)
+    text = _FOOT.sub(r"\1 ft ", text)
+    text = _POUND_MARK.sub(r"\1 lb ", text)
+    text = _DIMENSION_X.sub(r"\1 x ", text)
+    text = _GRADE.sub(r"grade \1", text)
+    text = _GLUED_UNIT.sub(r"\1 \2", text)
+    text = _NON_WORD.sub(" ", text)
+    text = _STRAY_DOT.sub(" ", text)
+    tokens = (_TOKEN_MAP.get(t, t) for t in map(_singular, text.split()))
+    return " ".join(tokens)
+
+
+def description_tokens(text: str | None) -> list[str]:
+    """Tokens of the normalized description (input may be raw or normalized)."""
+    return normalize_description(text).split()
 
 
 # --------------------------------------------------------------------------- #
