@@ -33,6 +33,8 @@ def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extract
         result = _EMPTY.model_copy(deep=True)
         flags.append(LLM_EXTRACTION_FAILED)
     customer = _find_customer(rfq, result.customer_hint, ref)
+    if customer is None:
+        return Extraction(result, None, None, flags)
     return Extraction(result, customer.customer_id, customer.name, flags)
 
 
