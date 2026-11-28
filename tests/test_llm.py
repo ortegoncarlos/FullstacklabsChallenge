@@ -29,13 +29,19 @@ ENV = {"AZ_LLM_APIKEY": "dummy-test-key", "AZ_LLM_URL": "https://res.services.ai
        "AZ_DEPLOYMENT_LLM_NAME": "model-router", "ENABLE_LLM": "true"}
 
 
-class FakeResponses:
-    def __init__(self):
+class FakeCompletions:
+    def __init__(self, content='{"customer_hint": null, "lines": [], "non_item_rows": []}'):
         self.kwargs = None
+        self.content = content
 
     def create(self, **kwargs):
         self.kwargs = kwargs
-        return SimpleNamespace(output_text='{"customer_hint": null, "lines": [], "non_item_rows": []}')
+        message = SimpleNamespace(content=self.content)
+        return SimpleNamespace(model="routed-model", choices=[SimpleNamespace(message=message)])
+
+
+def fake_client(completions):
+    return SimpleNamespace(chat=SimpleNamespace(completions=completions))
 
 
 def test_base_url_is_the_v1_root():
@@ -45,19 +51,27 @@ def test_base_url_is_the_v1_root():
 
 
 def test_azure_client_sends_strict_schema_at_temperature_zero():
-    responses = FakeResponses()
-    llm = AzureOpenAILLM(deployment="model-router", client=SimpleNamespace(responses=responses))
+    # Chat Completions, because the deployment (model-router) ignored the
+    # Responses API text.format schema in a live run.
+    completions = FakeCompletions()
+    llm = AzureOpenAILLM(deployment="model-router", client=fake_client(completions))
 
     text = llm.complete_json("sys", "usr", ExtractionResult)
 
     assert ExtractionResult.model_validate_json(text).lines == []
-    kw = responses.kwargs
+    kw = completions.kwargs
     assert kw["model"] == "model-router"
     assert kw["temperature"] == 0
-    assert kw["input"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "usr"}]
-    fmt = kw["text"]["format"]
-    assert fmt["type"] == "json_schema" and fmt["strict"] is True
-    assert set(fmt["schema"]["required"]) == {"customer_hint", "lines", "non_item_rows"}
+    assert kw["messages"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "usr"}]
+    fmt = kw["response_format"]
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+    assert set(fmt["json_schema"]["schema"]["required"]) == {"customer_hint", "lines", "non_item_rows"}
+
+
+def test_markdown_code_fence_around_the_json_is_removed():
+    body = '{"customer_hint": null, "lines": [], "non_item_rows": []}'
+    llm = AzureOpenAILLM(deployment="d", client=fake_client(FakeCompletions(f"```json\n{body}\n```")))
+    assert llm.complete_json("s", "u", ExtractionResult) == body
 
 
 def test_llm_from_settings_is_none_when_disabled():
