@@ -27,6 +27,8 @@ def _quantity_in(text: str, quantity: int | float) -> bool:
 
 def is_grounded(line: ExtractedLine, source: str) -> bool:
     """``source`` must already be normalized with ``normalize_source``."""
+    if not re.search(r"[a-z]", line.as_written, re.IGNORECASE):
+        return False  # a bare number or symbol is not an item (e.g. a truncated answer)
     if normalize_source(line.as_written) not in source:
         return False
     if line.part_number_as_written and normalize_source(line.part_number_as_written) not in source:
