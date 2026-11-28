@@ -28,3 +28,6 @@ At the end of every response, append one entry to `.chat-history/log.md` using e
 - **user_prompt**: record the user's original prompt; if very long, keep it verbatim where practical or summarize faithfully while preserving key requirements.
 - **No secrets**: replace API keys, tokens, passwords, and `.env` values with `***` in every field, including `user_prompt`.
 - Escape double quotes inside field values (`\"`) so each field stays a single valid quoted string.
+
+## Task Workflow
+For every implementation task, follow the `orchestrator` skill (`.claude/skills/orchestrator/SKILL.md`): delegate to sub-agents in worktrees, review, run a manual e2e test, and open a PR. Never commit unapproved code to `main`.
