@@ -11,7 +11,7 @@ Scored RFQs: rfq_01_email, rfq_02_clearwater, rfq_03_tricounty (the ones with a 
 
 Alignment: an output line is compared with the answer-key line that has the
 same `line` number (both number lines 1, 2, 3... in document order). A missing
-output file, or a missing line, counts as a miss for every metric; it never crashes.
+output file, an invalid one, or a missing line, counts as a miss for every metric; it never crashes.
 
 Metrics (all in 0..1, pooled over all scored RFQs; 0.0 when the denominator is 0):
 - extraction_accuracy: answer-key lines whose output line has the same quantity
@@ -33,7 +33,7 @@ additional_metrics:
 
 results.json also has `per_rfq` (the same metrics and counts per RFQ) and
 `mismatches` (one entry per problem: rfq_id, line, problem, expected, got;
-problem is missing_output, missing_line, quantity, unit, part_number or extra_line).
+problem is missing_output, invalid_output (unreadable JSON), missing_line, quantity, unit, part_number or extra_line).
 """
 
 import argparse
@@ -60,8 +60,21 @@ def _ratio(num, den):
     return num / den if den else 0.0
 
 
-def _score_rfq(rfq_id, key, out, threshold):
-    """Counts and mismatches for one RFQ. `out` is None when the output file is missing."""
+def _read_output(path: Path):
+    """(output, problem): output is None with problem missing_output / invalid_output."""
+    if not path.is_file():
+        return None, "missing_output"
+    try:
+        out = _load(path)
+    except (ValueError, OSError):  # JSONDecodeError and UnicodeDecodeError are ValueErrors
+        return None, "invalid_output"
+    if not isinstance(out, dict) or not isinstance(out.get("lines", []), list):
+        return None, "invalid_output"
+    return out, None
+
+
+def _score_rfq(rfq_id, key, out, threshold, out_problem=None):
+    """Counts and mismatches for one RFQ. `out` is None when the output is missing or invalid."""
     counts, mismatches = Counter(), []
 
     def miss(line, problem, expected=None, got=None):
@@ -69,7 +82,7 @@ def _score_rfq(rfq_id, key, out, threshold):
                            "expected": expected, "got": got})
 
     if out is None:
-        miss(None, "missing_output")
+        miss(None, out_problem)
     key_by_line = {line["line"]: line for line in key["lines"]}
     out_by_line = {line.get("line"): line for line in (out or {}).get("lines", [])}
 
@@ -122,9 +135,8 @@ def evaluate(outputs_dir, answer_key_dir, rfq_ids, threshold):
     totals, per_rfq, mismatches = Counter(), {}, []
     for rfq_id in rfq_ids:
         key = _load(Path(answer_key_dir) / f"{rfq_id}.json")
-        out_path = Path(outputs_dir) / f"{rfq_id}.json"
-        out = _load(out_path) if out_path.is_file() else None
-        counts, rfq_mismatches = _score_rfq(rfq_id, key, out, threshold)
+        out, out_problem = _read_output(Path(outputs_dir) / f"{rfq_id}.json")
+        counts, rfq_mismatches = _score_rfq(rfq_id, key, out, threshold, out_problem)
         totals.update(counts)
         mismatches.extend(rfq_mismatches)
         per_rfq[rfq_id] = {**_metrics(counts), "output_found": out is not None,
