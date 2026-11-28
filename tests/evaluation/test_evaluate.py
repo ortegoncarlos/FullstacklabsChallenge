@@ -44,3 +44,25 @@ def test_extraction_accuracy_needs_matching_quantity_and_unit(dirs):
     result = run(dirs)
     # line 1 ok, line 2 wrong unit, line 3 wrong qty, line 4: key has no unit -> qty only -> ok
     assert result["extraction_accuracy"] == 0.5
+
+
+def test_precision_and_recall_on_part_numbers(dirs):
+    outputs, key = dirs
+    write(key, [key_line(1, part="RL1"), key_line(2, part="RL2"), key_line(3, part="RL3"),
+                key_line(4, part=None)])
+    write(outputs, [out_line(1, part="RL1"), out_line(2, part="RL9"), out_line(3, part=None),
+                    out_line(4, part="RL4")])
+    result = run(dirs)
+    # proposals on lines 1, 2, 4; only line 1 correct (line 4 expects no part)
+    assert result["match_precision"] == pytest.approx(1 / 3)
+    # expected parts on lines 1, 2, 3; only line 1 found
+    assert result["match_recall"] == pytest.approx(1 / 3)
+
+
+def test_precision_is_zero_when_nothing_is_proposed(dirs):
+    outputs, key = dirs
+    write(key, [key_line(1)])
+    write(outputs, [out_line(1, part=None)])
+    result = run(dirs)
+    assert result["match_precision"] == 0.0
+    assert result["match_recall"] == 0.0
