@@ -9,8 +9,13 @@ Usage:
 
 Scored RFQs: rfq_01_email, rfq_02_clearwater, rfq_03_tricounty (the ones with a key).
 
-Alignment: an output line is compared with the answer-key line that has the
-same `line` number (both number lines 1, 2, 3... in document order). A missing
+Alignment: each answer-key line (in order) is paired with the best still-unused
+output line by `as_written` similarity (difflib.SequenceMatcher ratio on
+lowercased, whitespace-collapsed text; accepted when >= 0.6). If either side has
+no as_written, the unused output line with the same `line` number is used. So an
+extra output line (e.g. a delivery note read as an item) costs one `extra_line`
+mismatch and a precision hit if it proposes a part, but does not shift the
+other lines. Unpaired key lines are `missing_line`. A missing
 output file, an invalid one, or a missing line, counts as a miss for every metric; it never crashes.
 
 Metrics (all in 0..1, pooled over all scored RFQs; 0.0 when the denominator is 0):
@@ -38,12 +43,15 @@ problem is missing_output, invalid_output (unreadable JSON), missing_line, quant
 
 import argparse
 import json
+import re
 from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from ridgeline.config import load_settings
 
 RFQ_IDS = ("rfq_01_email", "rfq_02_clearwater", "rfq_03_tricounty")
+MIN_SIMILARITY = 0.6
 COUNT_KEYS = ("key_lines", "extracted_ok", "expected_parts", "found_parts",
               "proposed", "proposed_ok", "confident", "confident_ok")
 
@@ -58,6 +66,33 @@ def _unit(value):
 
 def _ratio(num, den):
     return num / den if den else 0.0
+
+
+def _norm(text):
+    return re.sub(r"\s+", " ", text).strip().lower() if isinstance(text, str) and text.strip() else None
+
+
+def _align(key_lines, out_lines):
+    """{key index: output index}: best unused output by as_written similarity, else same line number."""
+    pairs, used = {}, set()
+    for ki, k in enumerate(key_lines):
+        k_text = _norm(k.get("as_written"))
+        best, best_ratio = None, MIN_SIMILARITY
+        for oi, o in enumerate(out_lines):
+            if oi in used:
+                continue
+            o_text = _norm(o.get("as_written"))
+            if k_text is None or o_text is None:
+                if best is None and o.get("line") == k.get("line"):
+                    best = oi  # fallback; a similar-enough text below still wins
+                continue
+            ratio = SequenceMatcher(None, k_text, o_text).ratio()
+            if ratio >= best_ratio:
+                best, best_ratio = oi, ratio
+        if best is not None:
+            pairs[ki] = best
+            used.add(best)
+    return pairs
 
 
 def _read_output(path: Path):
@@ -83,11 +118,14 @@ def _score_rfq(rfq_id, key, out, threshold, out_problem=None):
 
     if out is None:
         miss(None, out_problem)
-    key_by_line = {line["line"]: line for line in key["lines"]}
-    out_by_line = {line.get("line"): line for line in (out or {}).get("lines", [])}
+    key_lines = key["lines"]
+    out_lines = (out or {}).get("lines", [])
+    pairs = _align(key_lines, out_lines)
+    key_for_out = {oi: key_lines[ki] for ki, oi in pairs.items()}
 
-    for n, k in key_by_line.items():
-        o = out_by_line.get(n)
+    for ki, k in enumerate(key_lines):
+        n = k["line"]
+        o = out_lines[pairs[ki]] if ki in pairs else None
         counts["key_lines"] += 1
         expected_part = k.get("expected_part_number")
         counts["expected_parts"] += bool(expected_part)
@@ -108,17 +146,17 @@ def _score_rfq(rfq_id, key, out, threshold, out_problem=None):
         elif got_part != expected_part:
             miss(n, "part_number", expected_part, got_part)
 
-    for n, o in out_by_line.items():
+    for oi, o in enumerate(out_lines):
         part = o.get("ridgeline_part_number")
         if part:
             counts["proposed"] += 1
-            ok = part == key_by_line.get(n, {}).get("expected_part_number")
+            ok = part == key_for_out.get(oi, {}).get("expected_part_number")
             counts["proposed_ok"] += ok
             if (o.get("confidence") or 0) >= threshold:
                 counts["confident"] += 1
                 counts["confident_ok"] += ok
-        if n not in key_by_line:
-            miss(n, "extra_line", None, o.get("as_written"))
+        if oi not in key_for_out:
+            miss(o.get("line"), "extra_line", None, o.get("as_written"))
     counts["customer_id_ok"] = out is not None and out.get("customer_id") == key.get("customer_id")
     return counts, mismatches
 
