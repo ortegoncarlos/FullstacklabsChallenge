@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from ridgeline.config import load_settings
@@ -86,6 +88,42 @@ def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
     assert "ocr-secret-value" not in caplog.text
 
 
+def test_canonical_key_wins_over_legacy_in_either_order(tmp_path):
+    env = write_env(tmp_path, "AZ_OCR_URL=https://new.example\nAZ_OCR-URL=https://old.example\n")
+    assert load_settings(env, environ={}).AZ_OCR_URL == "https://new.example"
+
+
 def test_canonical_key_wins_over_legacy(tmp_path):
     env = write_env(tmp_path, "AZ_OCR-URL=https://old.example\nAZ_OCR_URL=https://new.example\n")
     assert load_settings(env, environ={}).AZ_OCR_URL == "https://new.example"
+
+
+# --- cycle 3: ENABLE_LLM parsing ----------------------------------------------
+
+@pytest.mark.parametrize("raw,expected", [
+    ("true", True), ("TRUE", True), ("1", True), ("yes", True), ("on", True),
+    ("false", False), ("0", False), ("no", False), ("off", False),
+])
+def test_enable_llm_bool_parsing(tmp_path, raw, expected):
+    assert load_settings(write_env(tmp_path, f"ENABLE_LLM={raw}\n"), environ={}).ENABLE_LLM is expected
+
+
+def test_enable_llm_garbage_rejected(tmp_path):
+    with pytest.raises(ValueError):
+        load_settings(write_env(tmp_path, "ENABLE_LLM=maybe\n"), environ={})
+
+
+# --- secret masking --------------------------------------------------------------
+
+SECRETS = {"AZ_LLM_APIKEY": "llm-secret-1", "AZ_OCR_APIKEY": "ocr-secret-2", "AZ_DECISION_APIKEY": "dec-secret-3"}
+
+
+def test_secrets_never_in_repr_str_dump_or_logs(tmp_path, caplog):
+    env = write_env(tmp_path, "".join(f"{k}={v}\n" for k, v in SECRETS.items()))
+    with caplog.at_level("DEBUG"):
+        s = load_settings(env, environ={})
+        logging.getLogger("ridgeline.test").warning("settings: %s %r", s, s)
+    rendered = repr(s) + str(s) + str(s.model_dump()) + s.model_dump_json() + caplog.text
+    for key, secret in SECRETS.items():
+        assert secret not in rendered
+        assert getattr(s, key).get_secret_value() == secret
