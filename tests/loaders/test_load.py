@@ -77,3 +77,21 @@ def test_corrupt_file_is_a_stub_not_a_crash(tmp_path):
     assert rfq.content_markdown is None
     assert rfq.metadata["needs_stub"] is True
     assert rfq.metadata["stub_reason"] == "could not read pdf source"
+
+
+@pytest.mark.parametrize(
+    "name, renamed",
+    [
+        ("rfq_03_tricounty.xlsx", "renamed.txt"),
+        ("rfq_02_clearwater.pdf", "renamed.dat"),
+        ("rfq_05_forwarded_chain.txt", "renamed.dat"),
+    ],
+)
+def test_renamed_file_loads_like_the_original(rfqs, tmp_path, name, renamed):
+    original = load(rfqs / name, settings=NO_OCR)
+    copy = tmp_path / renamed
+    shutil.copy(rfqs / name, copy)
+    rfq = load(copy, settings=NO_OCR)
+    assert rfq.metadata.get("needs_stub") is None, rfq.metadata
+    assert rfq.source_type == original.source_type
+    assert rfq.content_markdown == original.content_markdown
