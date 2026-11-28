@@ -3,6 +3,7 @@
 The LLM decides which rows are items; the detected header row is only a hint.
 """
 
+import io
 from pathlib import Path
 
 import openpyxl
@@ -16,7 +17,8 @@ _HEADER_WORDS = ("item", "part", "desc", "qty", "quantity", "uom", "unit")
 
 def load_xlsx(path: str | Path) -> RFQInput:
     path = Path(path)
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    # Open from bytes: openpyxl rejects paths whose extension is not .xlsx/.xlsm.
+    wb = openpyxl.load_workbook(io.BytesIO(path.read_bytes()), read_only=True, data_only=True)
     out = ["# Excel RFQ", ""]
     tables = []
     try:
