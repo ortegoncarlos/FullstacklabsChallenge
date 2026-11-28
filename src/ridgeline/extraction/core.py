@@ -10,6 +10,7 @@ from ridgeline.reference import ReferenceData
 from ridgeline.schemas import ExtractionResult, RFQInput
 
 from .customer import UNKNOWN_CUSTOMER, find_customer
+from .fallback import rule_based_extract
 from .grounding import check_grounding
 from .prompt import RETRY_TEMPLATE, SYSTEM_PROMPT, user_prompt
 
@@ -30,7 +31,10 @@ class Extraction:
 def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extraction:
     markdown = rfq.content_markdown or ""
     flags: list[str] = []
-    result = _ask_llm(llm, markdown, rfq.rfq_id)
+    if llm is None:
+        result = rule_based_extract(markdown)
+    else:
+        result = _ask_llm(llm, markdown, rfq.rfq_id)
     if result is None:
         result = _EMPTY.model_copy(deep=True)
         flags.append(LLM_EXTRACTION_FAILED)
