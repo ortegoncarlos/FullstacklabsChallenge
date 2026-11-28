@@ -8,7 +8,6 @@ from datetime import datetime, timedelta, timezone
 
 from ridgeline.schemas import EmailMessage, RFQInput, SourceType
 
-_CDT = timezone(timedelta(hours=-5))
 _EDT = timezone(timedelta(hours=-4))
 _MDT = timezone(timedelta(hours=-6))
 _PDT = timezone(timedelta(hours=-7))
@@ -66,9 +65,8 @@ RFQ_03_MD = """# Excel: rfq_03_tricounty.xlsx
 
 ## Sheet: RFQ
 
-| A | B | C | D | E |
-| --- | --- | --- | --- | --- |
 | Tri-County Water District - Request for Quotation |  |  |  |  |
+| --- | --- | --- | --- | --- |
 | Bid # TCWD-26-117    Responses due 10/20/2026    Contact: R. Haines, (217) 555-0190 |  |  |  |  |
 |  |  |  |  |  |
 | Item # | Desc. | Qty | UOM | Notes |
