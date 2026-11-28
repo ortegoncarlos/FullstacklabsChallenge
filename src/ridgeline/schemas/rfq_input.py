@@ -3,9 +3,9 @@
 from datetime import datetime
 from enum import StrEnum
 from pathlib import PurePath
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SourceType(StrEnum):
@@ -37,6 +37,17 @@ _SUFFIXES = {
 }
 
 
+class EmailMessage(BaseModel):
+    """One message of an email (or of a forwarded chain)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sender: str | None = None
+    date: datetime | None = None
+    subject: str | None = None
+    body: str
+
+
 class RFQInput(BaseModel):
     """What the loaders hand to extraction. Text/tables are filled by the loader."""
 
@@ -47,5 +58,24 @@ class RFQInput(BaseModel):
     received_at: datetime | None = None
     source_type: SourceType = SourceType.UNKNOWN
     raw_text: str | None = None
-    tables: list[list[Any]] | None = Field(default=None, description="Table rows, e.g. from PDF/XLSX")
+    tables: list[list[Any] | dict[str, Any]] | None = Field(
+        default=None,
+        description="Table rows (e.g. from PDF/XLSX): plain lists, or dicts keyed by header (keeps a notes column)",
+    )
+    messages: list[EmailMessage] = Field(
+        default_factory=list,
+        description="Every message of an email chain, newest first (later messages may amend earlier ones)",
+    )
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _newest_first(self) -> Self:
+        dates = [m.date for m in self.messages if m.date is not None]
+        for newer, older in zip(dates, dates[1:]):
+            try:
+                out_of_order = newer < older
+            except TypeError:  # naive vs aware dates can't be compared; trust the loader
+                continue
+            if out_of_order:
+                raise ValueError("messages must be ordered newest first")
+        return self
