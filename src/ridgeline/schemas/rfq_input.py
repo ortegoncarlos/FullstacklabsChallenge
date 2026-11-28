@@ -49,7 +49,7 @@ class EmailMessage(BaseModel):
 
 
 class RFQInput(BaseModel):
-    """What the loaders hand to extraction. Text/tables are filled by the loader."""
+    """What the loaders hand to extraction; content_markdown is what the LLM reads."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -57,6 +57,9 @@ class RFQInput(BaseModel):
     uri: str = Field(min_length=1, description="Source path or URI")
     received_at: datetime | None = None
     source_type: SourceType = SourceType.UNKNOWN
+    # Primary field for downstream consumers: the loader's LLM-ready Markdown
+    # rendering of the source. raw_text, tables and messages are optional extras.
+    content_markdown: str | None = None
     raw_text: str | None = None
     tables: list[list[Any] | dict[str, Any]] | None = Field(
         default=None,
