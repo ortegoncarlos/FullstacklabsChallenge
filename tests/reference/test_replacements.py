@@ -65,6 +65,8 @@ def test_cycle_is_detected_and_not_resolved(products):
     assert r.reason == "replacement_cycle"
     assert not r.ok
     assert r.original.part_number == "RL1"
+    # stops at the first repeat: every part visited exactly once
+    assert len(r.chain) == len(set(r.chain)) == len(products)
 
 
 def test_missing_replacement_target():
