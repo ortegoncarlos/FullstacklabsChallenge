@@ -9,6 +9,7 @@ from ridgeline.llm import LLMClient
 from ridgeline.reference import ReferenceData
 from ridgeline.schemas import ExtractionResult, RFQInput
 
+from .customer import UNKNOWN_CUSTOMER, find_customer
 from .grounding import check_grounding
 from .prompt import RETRY_TEMPLATE, SYSTEM_PROMPT, user_prompt
 
@@ -34,9 +35,9 @@ def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extract
         result = _EMPTY.model_copy(deep=True)
         flags.append(LLM_EXTRACTION_FAILED)
     result = result.model_copy(update={"lines": check_grounding(result.lines, markdown)})
-    customer = _find_customer(rfq, result.customer_hint, ref)
+    customer = find_customer(rfq, result.customer_hint, ref)
     if customer is None:
-        return Extraction(result, None, None, flags)
+        return Extraction(result, None, None, [*flags, UNKNOWN_CUSTOMER])
     return Extraction(result, customer.customer_id, customer.name, flags)
 
 
@@ -54,10 +55,3 @@ def _ask_llm(llm: LLMClient, markdown: str, rfq_id: str) -> ExtractionResult | N
             logger.warning("%s: LLM call failed (attempt %d): %s", rfq_id, attempt, type(exc).__name__)
     return None
 
-
-def _find_customer(rfq, hint, ref):
-    for message in rfq.messages:
-        found = ref.find_customers(email=message.sender)
-        if len(found) == 1:
-            return found[0]
-    return None
