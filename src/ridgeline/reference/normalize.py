@@ -58,8 +58,28 @@ def ridgeline_key(raw: str | None) -> str | None:
     return f"RL{match.group(1)}" if match else None
 
 
-CANONICAL_UNITS: set[str] = set()
+# --------------------------------------------------------------------------- #
+# Units
+# --------------------------------------------------------------------------- #
+
+_UNIT_VARIANTS: dict[str, tuple[str, ...]] = {
+    "EA": ("ea", "each", "pc", "pcs", "piece", "pieces", "unit", "units"),
+    "BX": ("bx", "bxs", "box", "boxes"),
+    "CS": ("cs", "case", "cases"),
+    "PK": ("pk", "pks", "pack", "packs", "pkg", "pkgs", "package", "packages"),
+    "FT": ("ft", "feet", "foot", "lf"),
+    "RL": ("rl", "roll", "rolls"),
+    "PR": ("pr", "prs", "pair", "pairs"),
+}
+CANONICAL_UNITS: set[str] = set(_UNIT_VARIANTS)
+_UNIT_LOOKUP = {v: unit for unit, variants in _UNIT_VARIANTS.items() for v in variants}
 
 
-def normalize_unit(raw):
-    return "EA"
+def normalize_unit(raw: str | None) -> str | None:
+    """Map a unit of measure to a canonical product unit (EA, BX, CS, ...).
+
+    Unknown units (PAIL, drum, dozen, ...) return ``None``: the caller must
+    flag them, never guess.
+    """
+    key = _clean_text(raw).lower().rstrip(".")
+    return _UNIT_LOOKUP.get(key)
