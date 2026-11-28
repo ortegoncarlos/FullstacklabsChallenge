@@ -76,3 +76,19 @@ def test_missing_output_file_counts_as_misses(dirs):
     assert result["extraction_accuracy"] == 0.0
     assert result["match_recall"] == 0.0
     assert any(m["problem"] == "missing_output" for m in result["mismatches"])
+
+
+def test_report_has_threshold_per_rfq_and_precision_at_threshold(dirs):
+    outputs, key = dirs
+    write(key, [key_line(1, part="RL1"), key_line(2, part="RL2")])
+    write(outputs, [out_line(1, part="RL1", confidence=0.95), out_line(2, part="RL9", confidence=0.5)])
+    result = run(dirs, threshold=0.8)
+    assert result["threshold"] == 0.8
+    assert result["match_precision"] == 0.5
+    extra = result["additional_metrics"]
+    assert extra["match_precision_at_threshold"] == 1.0  # only line 1 is >= 0.8
+    assert extra["customer_id_accuracy"] == 1.0
+    per = result["per_rfq"][RFQ]
+    assert per["match_precision"] == 0.5
+    assert per["output_found"] is True
+    assert per["key_lines"] == 2
