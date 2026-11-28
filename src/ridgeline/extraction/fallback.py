@@ -90,6 +90,62 @@ def parse_tables(markdown: str) -> tuple[list[ExtractedLine], list[str]]:
     return lines, non_items
 
 
-def rule_based_extract(markdown: str) -> ExtractionResult:
+NEEDS_LLM = "needs_llm"
+CHAIN_NOTE = "email chain: newer messages may change this line; not applied without the LLM"
+
+_UNITS = r"ea|each|pcs?|pieces?|box(?:es)?|bx|cases?|cs|pr|pairs?|pails?|ft|rolls?"
+# Only these shapes count as a trivially parseable quantity.
+_QTY_PATTERNS = [
+    re.compile(rf"^(?P<qty>\d+)\s+(?P<unit>{_UNITS})\b", re.IGNORECASE),  # "20 ea 6204-2RS"
+    re.compile(r"\bqty\.?\s*(?P<qty>\d+)\s*$", re.IGNORECASE),  # "... - qty 2"
+    re.compile(rf"[,-]\s*(?P<qty>\d+)\s+(?P<unit>{_UNITS})\s*$", re.IGNORECASE),  # "..., 2 boxes"
+    re.compile(r"\sx\s*(?P<qty>\d+)\s*$", re.IGNORECASE),  # "RL159429 x 3"
+]
+_BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+_METADATA = re.compile(r"^-\s*(from|to|cc|date|subject|sent)\s*:", re.IGNORECASE)
+_SIGN_OFF = re.compile(r"^(thanks|thank you|regards|best|cheers|sent from)\b", re.IGNORECASE)
+
+
+def _trivial_quantity(text: str) -> tuple[int | None, str | None]:
+    for pattern in _QTY_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            return int(match["qty"]), match.groupdict().get("unit")
+    return None, None
+
+
+def _text_lines(markdown: str) -> list[str]:
+    """Body lines: no headings, no email metadata bullets, no table rows, no blanks."""
+    return [
+        line.strip() for line in markdown.splitlines()
+        if line.strip() and not line.lstrip().startswith(("#", "|")) and not _METADATA.match(line.strip())
+    ]
+
+
+def parse_text_lines(markdown: str, chain: bool = False) -> tuple[list[ExtractedLine], list[str]]:
+    """One line per bullet (or per body line when there are no bullets), all flagged needs_llm."""
+    body = _text_lines(markdown)
+    has_bullets = any(_BULLET.match(line) for line in body)
+    lines, non_items, signed_off = [], [], False
+    for text in body:
+        signed_off = signed_off or bool(_SIGN_OFF.match(text))
+        if has_bullets:
+            is_item = bool(_BULLET.match(text))
+        else:
+            is_item = not signed_off and not text.endswith(":")
+        if not is_item:
+            non_items.append(text)
+            continue
+        item = _BULLET.sub("", text)
+        quantity, unit = _trivial_quantity(item)
+        flags = [NEEDS_LLM] + ([str(Flag.AMBIGUOUS_REFERENCE)] if AMBIGUOUS.search(item) else [])
+        lines.append(ExtractedLine(as_written=item, quantity=quantity, unit=unit, part_number_as_written=None,
+                                   description=None, flags=flags, note=CHAIN_NOTE if chain else None))
+    return lines, non_items
+
+
+def rule_based_extract(markdown: str, chain: bool = False) -> ExtractionResult:
     lines, non_items = parse_tables(markdown)
+    if not lines:
+        lines, non_items = parse_text_lines(markdown, chain)
     return ExtractionResult(customer_hint=None, lines=lines, non_item_rows=non_items)

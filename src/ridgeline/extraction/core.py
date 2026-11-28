@@ -32,7 +32,7 @@ def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extract
     markdown = rfq.content_markdown or ""
     flags: list[str] = []
     if llm is None:
-        result = rule_based_extract(markdown)
+        result = rule_based_extract(markdown, chain=len(rfq.messages) > 1)
     else:
         result = _ask_llm(llm, markdown, rfq.rfq_id)
     if result is None:
