@@ -73,7 +73,7 @@ def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
     env = write_env(tmp_path, (
         "AZ_OCR-URL=https://ocr.example\n"
         "AZ_DEPLOYMENT_LLM_NAME =gpt-legacy\n"
-        "AZ_OCR_APIKEY=ocr-secret-value\n"
+        "AZ_OCR_APIKEY=fake-ocr-key\n"
     ))
     with caplog.at_level("WARNING", logger="ridgeline.config"):
         s = load_settings(env, environ={})
@@ -84,7 +84,7 @@ def test_legacy_keys_accepted_with_warning(tmp_path, caplog):
     # The warning names keys only, never values.
     assert "https://ocr.example" not in caplog.text
     assert "gpt-legacy" not in caplog.text
-    assert "ocr-secret-value" not in caplog.text
+    assert "fake-ocr-key" not in caplog.text
 
 
 def test_canonical_key_wins_over_legacy_in_either_order(tmp_path):
