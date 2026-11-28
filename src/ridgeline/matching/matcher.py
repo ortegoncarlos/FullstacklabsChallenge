@@ -111,8 +111,8 @@ def _rank(line: ExtractedLine, ref: ReferenceData) -> list[Candidate]:
     unit = normalize_unit(line.unit)
     ranked = rank(query, ref.products)
     if unit:  # the customer's unit breaks ties (boxes of gloves vs pairs of gloves)
-        ranked = [Candidate(c.product, c.score + UNIT_BONUS) if c.product.unit == unit else c for c in ranked]
-        ranked.sort(key=lambda c: c.score, reverse=True)
+        ranked = [Candidate(c.product, c.score, UNIT_BONUS) if c.product.unit == unit else c for c in ranked]
+        ranked.sort(key=lambda c: c.rank_score, reverse=True)
     return ranked
 
 
@@ -120,14 +120,14 @@ def _match_description(ranked: list[Candidate]) -> MatchResult | None:
     if not ranked or ranked[0].score < MIN_DESCRIPTION_SCORE:
         return None
     best = ranked[0]
-    runner_up = ranked[1].score if len(ranked) > 1 else 0.0
-    close = [c for c in ranked if best.score - c.score < CLOSE_GAP]
+    gap = best.rank_score - ranked[1].rank_score if len(ranked) > 1 else best.score
+    close = [c for c in ranked if best.rank_score - c.rank_score < CLOSE_GAP]
     if len(close) > 1:
         # No basis to prefer one of several near-identical candidates: pick none.
         listed = ", ".join(c.product.part_number for c in close[:5]) + (", ..." if len(close) > 5 else "")
         return MatchResult(None, None, 0.0, (Flag.MULTIPLE_CANDIDATES,),
                            f"description matches {len(close)} parts equally well: {listed}")
-    confidence = description_confidence(best.score, runner_up)
+    confidence = description_confidence(best.score, best.score - gap)
     note = None
     if len(ranked) > 1:
         note = f"closest alternative: {ranked[1].product.part_number} ({ranked[1].product.description})"
