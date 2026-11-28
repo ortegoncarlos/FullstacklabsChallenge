@@ -1,0 +1,99 @@
+{
+  "rfq_id": "rfq_06_messy",
+  "customer_id": "C1008",
+  "customer_name": "Granite Peak Mining",
+  "lines": [
+    {
+      "line": 1,
+      "as_written": "bolts 3/8 x 1 1/2 gr5 - 300 (we usually get boxes)",
+      "quantity": 300,
+      "unit": null,
+      "ridgeline_part_number": "RL142504",
+      "match_method": "description",
+      "confidence": 0.84,
+      "needs_review": true,
+      "flags": [
+        "missing_unit"
+      ],
+      "note": "customer notes they usually get boxes, but no unit is actually stated for the 300; closest alternative: RL130021 (Hex cap screw 3/8-16 x 1-1/2 in, grade 8, yellow zinc, box of 100)"
+    },
+    {
+      "line": 2,
+      "as_written": "nitrile gloves L - a few boxes",
+      "quantity": null,
+      "unit": "BX",
+      "ridgeline_part_number": "RL153354",
+      "match_method": "description",
+      "confidence": 0.855,
+      "needs_review": true,
+      "flags": [
+        "unparseable_quantity",
+        "missing_quantity"
+      ],
+      "note": "quantity given only as 'a few'; closest alternative: RL131850 (Cut-resistant gloves, ANSI A4, nitrile palm coating, size L)"
+    },
+    {
+      "line": 3,
+      "as_written": "NF-778812 x 4 (whatever you have thats equivalent)",
+      "quantity": 4,
+      "unit": null,
+      "ridgeline_part_number": null,
+      "match_method": null,
+      "confidence": 0.0,
+      "needs_review": true,
+      "flags": [
+        "missing_unit",
+        "ambiguous_reference",
+        "unknown_part"
+      ],
+      "note": "customer asks for 'whatever you have thats equivalent' to NF-778812; exact item unclear; NF-778812 not found in catalog or cross-reference"
+    },
+    {
+      "line": 4,
+      "as_written": "6205 bearings sealed qty 24",
+      "quantity": 24,
+      "unit": null,
+      "ridgeline_part_number": "RL104165",
+      "match_method": "description",
+      "confidence": 0.95,
+      "needs_review": true,
+      "flags": [
+        "missing_unit"
+      ],
+      "note": "closest alternative: RL112280 (Deep groove ball bearing 6205-ZZ, metal shielded both sides)"
+    },
+    {
+      "line": 5,
+      "as_written": "forklift tires 18x7-8 x4",
+      "quantity": 4,
+      "unit": null,
+      "ridgeline_part_number": null,
+      "match_method": null,
+      "confidence": 0.0,
+      "needs_review": true,
+      "flags": [
+        "missing_unit",
+        "unknown_part"
+      ]
+    },
+    {
+      "line": 6,
+      "as_written": "o-rings 214 buna",
+      "quantity": null,
+      "unit": null,
+      "ridgeline_part_number": "RL165909",
+      "match_method": "description",
+      "confidence": 0.95,
+      "needs_review": true,
+      "flags": [
+        "missing_quantity",
+        "missing_unit"
+      ],
+      "note": "closest alternative: RL172132 (O-ring AS568-008, Buna-N 70A, pack of 25)"
+    }
+  ],
+  "non_item_rows": [
+    "need asap for the crusher rebuild:",
+    "sent from my phone"
+  ]
+}
