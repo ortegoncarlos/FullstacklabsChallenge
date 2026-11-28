@@ -56,3 +56,10 @@ def ridgeline_key(raw: str | None) -> str | None:
     """
     match = _RIDGELINE.match(normalize_part_number(raw))
     return f"RL{match.group(1)}" if match else None
+
+
+CANONICAL_UNITS: set[str] = set()
+
+
+def normalize_unit(raw):
+    return "EA"
