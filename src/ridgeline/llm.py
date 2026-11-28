@@ -4,12 +4,16 @@ The caller validates the JSON itself (and retries with the error), so a client
 only has to send the prompt and return the model's raw text.
 """
 
+import logging
+import re
 from collections.abc import Iterable
 from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
 from ridgeline.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 @runtime_checkable
@@ -26,7 +30,11 @@ def base_url_from(url: str) -> str:
 
 
 class AzureOpenAILLM:
-    """Azure OpenAI (v1 Responses API) with strict structured output, temperature 0."""
+    """Azure OpenAI (v1 endpoint, Chat Completions) with strict structured output, temperature 0.
+
+    Chat Completions rather than the Responses API: with the model-router
+    deployment, the Responses API ignored the JSON schema in a live run.
+    """
 
     def __init__(self, deployment: str, client: Any):
         self.deployment = deployment
@@ -36,14 +44,23 @@ class AzureOpenAILLM:
         return f"AzureOpenAILLM(deployment={self.deployment!r})"
 
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> str:
-        response = self._client.responses.create(
+        response = self._client.chat.completions.create(
             model=self.deployment,
-            input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             temperature=0,
-            text={"format": {"type": "json_schema", "name": schema.__name__,
-                             "schema": schema.model_json_schema(), "strict": True}},
+            response_format={"type": "json_schema", "json_schema": {
+                "name": schema.__name__, "schema": schema.model_json_schema(), "strict": True}},
         )
-        return response.output_text
+        logger.info("LLM answered with model %s", getattr(response, "model", "?"))
+        return _strip_fence(response.choices[0].message.content or "")
+
+
+_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+
+
+def _strip_fence(text: str) -> str:
+    match = _FENCE.match(text)
+    return match.group(1) if match else text
 
 
 def llm_from_settings(settings: Settings) -> LLMClient | None:
