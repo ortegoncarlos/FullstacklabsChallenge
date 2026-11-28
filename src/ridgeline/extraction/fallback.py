@@ -96,28 +96,36 @@ CHAIN_NOTE = "email chain: newer messages may change this line; not applied with
 _UNITS = r"ea|each|pcs?|pieces?|box(?:es)?|bx|cases?|cs|pr|pairs?|pails?|ft|rolls?"
 # Only these shapes count as a trivially parseable quantity.
 _QTY_PATTERNS = [
-    re.compile(rf"^(?P<qty>\d+)\s+(?P<unit>{_UNITS})\b", re.IGNORECASE),  # "20 ea 6204-2RS"
-    re.compile(r"\bqty\.?\s*(?P<qty>\d+)\s*$", re.IGNORECASE),  # "... - qty 2"
-    re.compile(rf"[,-]\s*(?P<qty>\d+)\s+(?P<unit>{_UNITS})\s*$", re.IGNORECASE),  # "..., 2 boxes"
-    re.compile(r"\sx\s*(?P<qty>\d+)\s*$", re.IGNORECASE),  # "RL159429 x 3"
+    re.compile(rf"^(?P<qty>\d+)\s+(?P<unit>{_UNITS})\b\s*", re.IGNORECASE),  # "20 ea 6204-2RS"
+    re.compile(r"[\s,-]*\bqty\.?\s*(?P<qty>\d+)\s*$", re.IGNORECASE),  # "... - qty 2"
+    re.compile(rf"\s*[,-]\s*(?P<qty>\d+)\s+(?P<unit>{_UNITS})\s*$", re.IGNORECASE),  # "..., 2 boxes"
+    re.compile(rf"\s+x\s*(?P<qty>\d+)(?:\s+(?P<unit>{_UNITS}))?\s*$", re.IGNORECASE),  # "x 3", "x 2 bx"
 ]
-_BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+_BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+")
 _METADATA = re.compile(r"^-\s*(from|to|cc|date|subject|sent)\s*:", re.IGNORECASE)
-_SIGN_OFF = re.compile(r"^(thanks|thank you|regards|best|cheers|sent from)\b", re.IGNORECASE)
+_SIGN_OFF = re.compile(r"^(thanks|thank you|thx|regards|best|cheers|sent from)\b", re.IGNORECASE)
+_OCR_CONFIDENCE = re.compile(r"\s*\(confidence\s+[\d.]+\)\s*$", re.IGNORECASE)
 
 
-def _trivial_quantity(text: str) -> tuple[int | None, str | None]:
+def strip_ocr_confidence(text: str | None) -> str | None:
+    """Drop the loader's OCR "(confidence 0.92)" annotation; it is not RFQ text."""
+    return _OCR_CONFIDENCE.sub("", text) if text else text
+
+
+def _trivial_quantity(text: str) -> tuple[int | None, str | None, str]:
+    """(quantity, unit, description without the qty/unit part), or (None, None, text)."""
     for pattern in _QTY_PATTERNS:
         match = pattern.search(text)
         if match:
-            return int(match["qty"]), match.groupdict().get("unit")
-    return None, None
+            description = (text[:match.start()] + text[match.end():]).strip()
+            return int(match["qty"]), match.groupdict().get("unit"), description
+    return None, None, text
 
 
 def _text_lines(markdown: str) -> list[str]:
     """Body lines: no headings, no email metadata bullets, no table rows, no blanks."""
     return [
-        line.strip() for line in markdown.splitlines()
+        strip_ocr_confidence(line.strip()) for line in markdown.splitlines()
         if line.strip() and not line.lstrip().startswith(("#", "|")) and not _METADATA.match(line.strip())
     ]
 
@@ -128,19 +136,21 @@ def parse_text_lines(markdown: str, chain: bool = False) -> tuple[list[Extracted
     has_bullets = any(_BULLET.match(line) for line in body)
     lines, non_items, signed_off = [], [], False
     for text in body:
-        signed_off = signed_off or bool(_SIGN_OFF.match(text))
-        if has_bullets:
+        item = _BULLET.sub("", text)
+        signed_off = signed_off or bool(_SIGN_OFF.match(item))
+        if signed_off:
+            is_item = False
+        elif has_bullets:
             is_item = bool(_BULLET.match(text))
         else:
-            is_item = not signed_off and not text.endswith(":")
+            is_item = not text.endswith(":")
         if not is_item:
-            non_items.append(text)
+            non_items.append(item if has_bullets else text)
             continue
-        item = _BULLET.sub("", text)
-        quantity, unit = _trivial_quantity(item)
+        quantity, unit, description = _trivial_quantity(item)
         flags = [NEEDS_LLM] + ([str(Flag.AMBIGUOUS_REFERENCE)] if AMBIGUOUS.search(item) else [])
         lines.append(ExtractedLine(as_written=item, quantity=quantity, unit=unit, part_number_as_written=None,
-                                   description=None, flags=flags, note=CHAIN_NOTE if chain else None))
+                                   description=description, flags=flags, note=CHAIN_NOTE if chain else None))
     return lines, non_items
 
 

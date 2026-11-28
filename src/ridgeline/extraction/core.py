@@ -7,10 +7,10 @@ from pydantic import ValidationError
 
 from ridgeline.llm import LLMClient
 from ridgeline.reference import ReferenceData
-from ridgeline.schemas import ExtractionResult, RFQInput
+from ridgeline.schemas import ExtractedLine, ExtractionResult, RFQInput
 
 from .customer import UNKNOWN_CUSTOMER, find_customer
-from .fallback import rule_based_extract
+from .fallback import rule_based_extract, strip_ocr_confidence
 from .grounding import check_grounding
 from .prompt import RETRY_TEMPLATE, SYSTEM_PROMPT, user_prompt
 
@@ -38,11 +38,21 @@ def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extract
     if result is None:
         result = _EMPTY.model_copy(deep=True)
         flags.append(LLM_EXTRACTION_FAILED)
-    result = result.model_copy(update={"lines": check_grounding(result.lines, markdown)})
+    lines = [_clean(line) for line in result.lines]
+    result = result.model_copy(update={"lines": check_grounding(lines, markdown)})
     customer = find_customer(rfq, result.customer_hint, ref)
     if customer is None:
         return Extraction(result, None, None, [*flags, UNKNOWN_CUSTOMER])
     return Extraction(result, customer.customer_id, customer.name, flags)
+
+
+def _clean(line: ExtractedLine) -> ExtractedLine:
+    """Remove OCR confidence annotations the model may have copied."""
+    as_written = strip_ocr_confidence(line.as_written) or line.as_written
+    description = strip_ocr_confidence(line.description)
+    if (as_written, description) == (line.as_written, line.description):
+        return line
+    return line.model_copy(update={"as_written": as_written, "description": description})
 
 
 def _ask_llm(llm: LLMClient, markdown: str, rfq_id: str) -> ExtractionResult | None:
