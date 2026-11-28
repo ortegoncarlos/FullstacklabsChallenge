@@ -1,6 +1,6 @@
 from rfq_fixtures import rfq_01, rfq_02, rfq_03, rfq_05, rfq_06
 
-from ridgeline.extraction import extract  # noqa: F401
+from ridgeline.extraction import extract
 from ridgeline.llm import FakeLLM
 from ridgeline.schemas import EmailMessage, ExtractionResult, RFQInput
 
