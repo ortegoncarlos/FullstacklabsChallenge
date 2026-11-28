@@ -27,25 +27,13 @@ def test_messages_default_empty():
     assert RFQInput(rfq_id="x", uri="y").messages == []
 
 
-def test_messages_newest_first_accepted():
+def test_messages_keep_loader_order():
+    # The loader puts the newest message first; the model keeps that order.
     newer = msg("2026-10-06T09:00:00+00:00", body="amendment")
     older = msg("2026-10-05T09:00:00+00:00", body="original")
     rfq = RFQInput(rfq_id="rfq_05_forwarded_chain", uri="rfqs/rfq_05_forwarded_chain.txt",
                    messages=[newer, older])
     assert [m.body for m in rfq.messages] == ["amendment", "original"]
-
-
-def test_messages_oldest_first_rejected():
-    newer = msg("2026-10-06T09:00:00+00:00")
-    older = msg("2026-10-05T09:00:00+00:00")
-    with pytest.raises(ValidationError, match="newest first"):
-        RFQInput(rfq_id="x", uri="y", messages=[older, newer])
-
-
-def test_messages_with_unknown_dates_are_not_reordered_or_rejected():
-    # Undated messages can't be compared; keep the loader's order.
-    rfq = RFQInput(rfq_id="x", uri="y", messages=[msg(None, body="a"), msg("2026-10-05T09:00:00+00:00", body="b")])
-    assert [m.body for m in rfq.messages] == ["a", "b"]
 
 
 def test_tables_accept_list_rows_and_header_keyed_rows():

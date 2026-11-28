@@ -6,7 +6,6 @@ API keys are SecretStr, so they never show up in repr/str/logs.
 
 import logging
 import os
-import re
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -56,17 +55,13 @@ class Settings(BaseModel):
 
 
 # Malformed key names found in older .env files -> canonical name.
+# ("AZ_DEPLOYMENT_LLM_NAME =" needs no alias: key names are stripped.)
 LEGACY_ALIASES = {"AZ_OCR-URL": "AZ_OCR_URL"}
-
-# "KEY =value": python-dotenv already drops the space, but we still warn.
-_SPACED_KEY_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s+=", re.MULTILINE)
 
 
 def _read_env_file(path: Path) -> dict[str, str | None]:
     """dotenv_values with stripped key names and legacy aliases (logged by key name only)."""
     values = {}
-    for key in _SPACED_KEY_RE.findall(path.read_text(encoding="utf-8")):
-        logger.warning("%s: key %r has whitespace before '='; please remove it", path.name, key)
     for raw_key, value in dotenv_values(path).items():
         key = raw_key.strip()
         if key in LEGACY_ALIASES:
