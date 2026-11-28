@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Protocol
 
 from ridgeline.reference import ReferenceData
+from ridgeline.reference.models import Product
 from ridgeline.reference.normalize import normalize_unit, ridgeline_key
 from ridgeline.reference.replacements import Resolution
 from ridgeline.schemas import ExtractedLine, Flag, MatchMethod
@@ -23,6 +25,16 @@ MIN_DESCRIPTION_SCORE = 0.6  # below this the best candidate is not a match at a
 GAP_FOR_FULL = 0.1  # runner-up this far behind: no discount
 CLOSE_GAP = 0.05  # runner-up closer than this: several candidates, pick none
 UNIT_BONUS = 0.08  # tie-break for products sold in the unit the customer wrote
+LLM_TOP_K = 5
+# The LLM only breaks ties the deterministic steps could not; its pick is a
+# suggestion, so it stays below the default threshold and gets reviewed.
+LLM_CONFIDENCE = 0.7
+
+
+class CandidateChooser(Protocol):
+    """Optional zero-shot chooser: return one of the candidates' part numbers, or None."""
+
+    def __call__(self, line: ExtractedLine, candidates: list[Product]) -> str | None: ...
 
 
 @dataclass(frozen=True)
@@ -104,8 +116,7 @@ def _rank(line: ExtractedLine, ref: ReferenceData) -> list[Candidate]:
     return ranked
 
 
-def _match_description(line: ExtractedLine, ref: ReferenceData) -> MatchResult | None:
-    ranked = _rank(line, ref)
+def _match_description(ranked: list[Candidate]) -> MatchResult | None:
     if not ranked or ranked[0].score < MIN_DESCRIPTION_SCORE:
         return None
     best = ranked[0]
@@ -121,6 +132,23 @@ def _match_description(line: ExtractedLine, ref: ReferenceData) -> MatchResult |
     if len(ranked) > 1:
         note = f"closest alternative: {ranked[1].product.part_number} ({ranked[1].product.description})"
     return MatchResult(best.product.part_number, MatchMethod.DESCRIPTION, confidence, (), note)
+
+
+def _ask_llm(line: ExtractedLine, ranked: list[Candidate], llm: CandidateChooser, fallback: MatchResult) -> MatchResult:
+    """Let the LLM pick one of the top-k candidates; anything else keeps the fallback."""
+    candidates = [c.product for c in ranked[:LLM_TOP_K] if c.score >= MIN_DESCRIPTION_SCORE]
+    if not candidates:
+        return fallback
+    try:
+        choice = llm(line, candidates)
+    except Exception as exc:  # an LLM outage must not break matching
+        return _with(fallback, note=f"LLM chooser failed: {type(exc).__name__}")
+    if choice is None:
+        return fallback
+    if choice not in {p.part_number for p in candidates}:
+        return _with(fallback, note=f"LLM answer {choice!r} ignored: not one of the candidates")
+    return MatchResult(choice, MatchMethod.LLM, LLM_CONFIDENCE, fallback.flags,
+                       f"LLM chose among {', '.join(p.part_number for p in candidates)}")
 
 
 def _unmatched_part_note(line: ExtractedLine) -> str | None:
@@ -156,7 +184,10 @@ def _finalize(result: MatchResult, threshold: float) -> MatchResult:
 def match_line(line: ExtractedLine, ref: ReferenceData, threshold: float, llm=None) -> MatchResult:
     result = _match_ridgeline(line, ref) or _match_cross_reference(line, ref)
     if result is None:
-        result = _match_description(line, ref) or MatchResult(None, None, 0.0)
+        ranked = _rank(line, ref)
+        result = _match_description(ranked) or MatchResult(None, None, 0.0)
+        if llm is not None and (result.ridgeline_part_number is None or result.confidence < threshold):
+            result = _ask_llm(line, ranked, llm, result)
         result = _with(result, note=_unmatched_part_note(line))
     result = _check_unit(line, ref, result)
     return _finalize(result, threshold)
