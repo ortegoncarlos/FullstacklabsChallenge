@@ -9,6 +9,7 @@ from ridgeline.llm import LLMClient
 from ridgeline.reference import ReferenceData
 from ridgeline.schemas import ExtractionResult, RFQInput
 
+from .grounding import check_grounding
 from .prompt import RETRY_TEMPLATE, SYSTEM_PROMPT, user_prompt
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ def extract(rfq: RFQInput, llm: LLMClient | None, ref: ReferenceData) -> Extract
     if result is None:
         result = _EMPTY.model_copy(deep=True)
         flags.append(LLM_EXTRACTION_FAILED)
+    result = result.model_copy(update={"lines": check_grounding(result.lines, markdown)})
     customer = _find_customer(rfq, result.customer_hint, ref)
     if customer is None:
         return Extraction(result, None, None, flags)
