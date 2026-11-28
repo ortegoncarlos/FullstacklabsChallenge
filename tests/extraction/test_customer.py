@@ -1,6 +1,6 @@
 from rfq_fixtures import rfq_01, rfq_02, rfq_03, rfq_05, rfq_06
 
-from ridgeline.extraction import extract
+from ridgeline.extraction import extract  # noqa: F401
 from ridgeline.llm import FakeLLM
 from ridgeline.schemas import EmailMessage, ExtractionResult, RFQInput
 
@@ -40,3 +40,9 @@ def test_ridgeline_address_is_not_a_customer_hint(ref):
     # every email has To: quotes@ridgelinesupply.example; it must not match anyone
     out = run(rfq_01(), ref)
     assert out.customer_id == "C1003"
+
+
+def test_without_llm_customer_name_in_the_text_is_used(ref):
+    # rfq_03 has no email anywhere; its title row names the customer
+    out = extract(rfq_03(), None, ref)
+    assert (out.customer_id, out.flags) == ("C1010", [])
